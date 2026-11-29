@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "muse_state.h"
 #include "sim_services.h"
 
 #include <stdio.h>
@@ -26,9 +27,11 @@
 #include "muse_settings_ui.h"
 #include "muse_voice.h"
 
-/* The preview drives modes directly; it has no live call transport. */
-bool muse_voice_in_call(void) { return false; }
-muse_voice_view_t muse_voice_call_view(void) { return MUSE_VOICE_VIEW_NONE; }
+/* The preview drives modes directly; it has no call transport. */
+static bool s_in_call;
+bool muse_voice_in_call(void) { return s_in_call; }
+bool muse_voice_reply_waiting(void) { return false; }
+muse_voice_view_t muse_voice_call_view(void) { return s_in_call ? MUSE_VOICE_VIEW_SPEAKING : MUSE_VOICE_VIEW_NONE; }
 
 #define SIM_DEFAULT_NAME "MuseGadget-SIM001"
 #define SIM_DEFAULT_SSID "Muse Simulator"
@@ -86,6 +89,7 @@ void sim_services_reset(void)
     s_link = MUSE_LINK_ONLINE;
     s_brightness = 75;
     s_speaker = true;
+    s_in_call = false;
 }
 
 void sim_services_set_wifi(muse_wifi_state_t state, const char *ssid)
@@ -105,6 +109,11 @@ void sim_services_set_ble(muse_ble_state_t state, const char *name, uint32_t pas
     copy_text(s_ble.name, sizeof(s_ble.name), name);
 }
 
+bool sim_services_paired(void)
+{
+    return s_chat.state != MUSE_HATCH_NOT_SET;
+}
+
 void sim_services_set_paired(bool paired)
 {
     if (!paired) {
@@ -121,9 +130,36 @@ void sim_services_set_chat_status(muse_hatch_state_t state, const char *detail)
     copy_text(s_chat.detail, sizeof(s_chat.detail), detail);
 }
 
+/* muse_link.c's prompt arming: each prompt arms at its first showing (the UI's muse_link_prompt_shown). */
+static unsigned s_prompt_seq;
+static bool s_prompt_armed;
+
 void sim_services_set_link_state(muse_link_state_t state)
 {
+    if (state != s_link && state == MUSE_LINK_CONFIRM) {
+        s_prompt_armed = false;
+    }
     s_link = state;
+}
+
+void muse_link_set_prompt_ui(void) {}
+
+void muse_link_prompt_shown(void)
+{
+    if (s_link == MUSE_LINK_CONFIRM && !s_prompt_armed) {
+        s_prompt_seq++;
+        s_prompt_armed = true;
+    }
+}
+
+uint32_t muse_link_prompt_seq(void)
+{
+    return s_prompt_seq;
+}
+
+bool muse_link_prompt_armed(void)
+{
+    return s_prompt_armed;
 }
 
 void sim_services_set_brightness(int pct)
@@ -156,10 +192,22 @@ void muse_settings_set_brightness(int pct)
     sim_services_set_brightness(pct);
 }
 
-void muse_settings_set_speaker_on(bool on)
+void muse_settings_set_speaker_on_by(bool on, muse_vol_by_t by)
 {
     sim_services_set_speaker(on);
+    sim_stubs_count_volume(by);
 }
+
+void muse_settings_set_speaker_on(bool on)
+{
+    muse_settings_set_speaker_on_by(on, MUSE_VOL_BY_DEVICE);
+}
+
+/* Text size: the screen's default until someone picks one, as on a board. */
+static int s_text_default = MUSE_TEXT_SMALL;
+int muse_settings_text_size(void) { return s_text_default; }
+void muse_settings_set_text_size_default(int size) { s_text_default = size; }
+void muse_settings_set_text_size(int size) { s_text_default = size; }
 
 void muse_wifi_status(muse_wifi_status_t *out)
 {
@@ -187,28 +235,21 @@ void muse_hatch_status(muse_hatch_status_t *out)
     }
 }
 
+/* The latest-reply harness links the production text helpers. */
+#if !CONFIG_MUSE_LATEST_REPLY
+void muse_chat_set_caption_px(int width_px, int (*glyph_px)(uint32_t letter, uint32_t next))
+{
+    (void)width_px;
+    (void)glyph_px;
+}
+#endif
+
 muse_link_state_t muse_link_state(void)
 {
     return s_link;
 }
 
-void muse_settings_ui_build(lv_obj_t *tile)
-{
-    lv_obj_t *label = lv_label_create(tile);
-    lv_label_set_text(label, "Settings unavailable in preview");
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_center(label);
-}
-
-void muse_settings_ui_tick(bool visible)
-{
-    (void)visible;
-}
-
-bool muse_settings_ui_in_subpage(void)
-{
-    return false;
-}
+/* Settings: the production menu (muse_settings_ui.c) over sim_stubs.c. */
 
 void muse_menu_key(muse_menu_key_t key)
 {
@@ -249,3 +290,25 @@ void muse_input_touch_talk(bool pressed)
 {
     (void)pressed;
 }
+
+/* No voice task here: its answer to a tap on the hold region. */
+void muse_input_note_touch_tap(void)
+{
+    muse_state_make_happy();
+}
+
+bool muse_input_take_touch_tap(void)
+{
+    return false;
+}
+
+void sim_services_set_call(bool on)
+{
+    s_in_call = on;
+}
+
+#if CONFIG_MUSE_UI_THEME
+static muse_theme_mode_t s_ui_theme;
+muse_theme_mode_t muse_settings_theme(void) {return s_ui_theme;}
+esp_err_t muse_settings_set_theme(muse_theme_mode_t mode) {s_ui_theme=mode;return ESP_OK;}
+#endif

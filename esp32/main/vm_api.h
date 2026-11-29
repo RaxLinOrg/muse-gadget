@@ -17,10 +17,14 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #define VM_API_MAX_VMS 8
 #define VM_API_ERR_FAILED -1
 #define VM_API_ERR_AUTH   -2
+// A device-token mint or refresh refused with a 401: the token service says
+// the credential will never work again (revoked, replaced or already used).
+#define VM_API_ERR_REVOKED -3
 #define VM_API_DEFAULT_BASE_URL "https://api.muse.ai"
 
 typedef struct {
@@ -34,7 +38,19 @@ typedef struct {
 typedef struct {
     char *access_token;
     char *refresh_token;
+    // The access token's lifetime in seconds, from the response's expires_in
+    // (0: absent or not a positive number).
+    int64_t expires_in_s;
+    // The response's Date header, unix seconds (0: none, not a strict
+    // IMF-fixdate, or before 2024): the server's clock, for a gadget whose
+    // own isn't set.
+    int64_t server_date_s;
 } vm_device_tokens_t;
+
+// An HTTP Date header in RFC 7231's IMF-fixdate form ("Sun, 06 Nov 1994
+// 08:49:37 GMT", the weekday matching the date), as unix seconds; 0 if it's
+// anything else.
+int64_t vm_api_parse_http_date(const char *s);
 
 typedef enum {
     VM_TOKEN_REFRESH_NONE = 0,
@@ -56,13 +72,16 @@ void vm_api_set_sdk_token(const char *sdk_token);
 int vm_api_fetch_vms(const char *access_token, vm_info_t *out, int max);
 
 // Exchange a user/session token for a short-lived device token pair.
-// Returns 0 on success, VM_API_ERR_AUTH on 401/403, or VM_API_ERR_FAILED.
+// Returns 0 on success, VM_API_ERR_REVOKED on 401, VM_API_ERR_AUTH on 403, or
+// VM_API_ERR_FAILED.
 int vm_api_mint_device_token(const char *access_token, const char *device_id,
                              vm_device_tokens_t *out);
 
 // Refresh an existing device token pair. Tries access_token first, then
 // refresh_token with the service-specific prefix when the access token is
-// rejected. Returns 0 on success and sets *method when non-NULL.
+// rejected. Returns 0 on success and sets *method when non-NULL; otherwise
+// VM_API_ERR_REVOKED when the last leg tried got a 401, VM_API_ERR_AUTH on a
+// 403, or VM_API_ERR_FAILED.
 //
 // Pass access_token = NULL to SKIP the access-token leg and go straight to the
 // refresh token. Callers that just had the access token refused should do

@@ -40,13 +40,32 @@ typedef struct {
     float happy;     /* 0..1 pet reaction */
     muse_reaction_t reaction;   /* what that reaction throws up */
     float react_t;   /* seconds since it started, for timing the motion */
+    float working;   /* 0 or 1 in THINKING: a call's Muse is busy on work it was asked
+                      * for, nothing playing. A renderer that ignores it shows THINKING. */
 } muse_pose_t;
 
 /* Accent colour of a mode (for the surrounding UI), as 0xRRGGBB. */
 uint32_t muse_pixel_accent(muse_mode_t mode);
 
+/* Optional: the accent of the working pose (pose->working), as 0xRRGGBB, so
+ * the UI around the avatar matches it. 0, or a renderer without it (the UI
+ * links a weak default), keeps THINKING's accent. */
+uint32_t muse_pixel_working_accent(void);
+
 /* Render one frame into Muse's own MUSE_PX_W x MUSE_PX_H grid. */
 void muse_pixel_render(const muse_pose_t *pose);
+
+/*
+ * Optional fast path, implemented by the default avatar. After render(), returns
+ * the current cell's palette-resolved, undimmed RGB565 (0 outside the grid),
+ * independent of set_size(). Like scale(), call on the rendering task only.
+ * Custom renderers need not implement it: optional callers define
+ * MUSE_PIXEL_OPTIONAL_CELLS before including this header, declare the function
+ * weak locally, check its pointer, and fall back to scale() if NULL.
+ */
+#ifndef MUSE_PIXEL_OPTIONAL_CELLS
+uint16_t muse_pixel_cell_rgb565(int x, int y);
+#endif
 
 /* Size (square, in screen pixels) muse_pixel_scale() blows the grid up to. */
 void muse_pixel_set_size(int px);
@@ -57,3 +76,6 @@ void muse_pixel_set_size(int px);
  * image never has to exist in RAM.
  */
 void muse_pixel_scale(uint16_t *dst, int stride_px, int x0, int x1, int y0, int y1);
+
+/* Optional theme hook. The bundled renderer recolors only its backdrop. */
+void muse_pixel_set_background(uint32_t rgb);

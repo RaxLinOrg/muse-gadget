@@ -21,8 +21,12 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # its helpers, also when run from esp32/ as tests.<module>
+from host_child import run_child  # noqa: E402 (macOS's pipe deadlock on a driver's input: host_child.py)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +43,7 @@ def _cc_command() -> list[str]:
 def _sanitizer_flags(cc: list[str], tmp: Path) -> list[str]:
     binary = tmp / "asan_probe"
     flags = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
-    compiled = subprocess.run(
+    compiled = run_child(
         [*cc, "-x", "c", "-std=c11", *flags, "-o", str(binary), "-"],
         input=b"int main(void) { return 0; }\n",
         stdout=subprocess.PIPE,
@@ -70,6 +74,9 @@ class LinkBugReportHarnessTest(unittest.TestCase):
             "s_connected.store(false, std::memory_order_relaxed)", source
         )
         self.assertNotIn("volatile bool s_connected", source)
+        # rx_idle_seconds reads a 32-bit copy: 64-bit reads tear on the C5.
+        self.assertIn("static std::atomic<uint32_t> s_last_rx_s{UINT32_MAX};", source)
+        self.assertIn("s_last_rx_s.load(", source)
 
     def test_bug_report_harness_and_opaque_json_contract(self) -> None:
         cc = _cc_command()
@@ -153,8 +160,8 @@ class LinkBugReportHarnessTest(unittest.TestCase):
                     "device",
                     "runtime",
                     "network",
-                    "tunnel",
                     "ota",
+                    "device_health",
                     "logs",
                 },
             )
@@ -163,6 +170,11 @@ class LinkBugReportHarnessTest(unittest.TestCase):
             self.assertEqual(report["redaction_profile"], "hatch-link-support-v1")
             self.assertEqual(report["device"]["model_id"], "hatch-link")
             self.assertEqual(report["network"], {"wifi_connected": True, "rssi_dbm": -47})
+            self.assertEqual(
+                report["device_health"]["connectivity_events"],
+                ["12s ago tunnel_down: keepalive timeout (dma_free=1 dma_largest=1)"],
+            )
+            self.assertNotIn("network_ssid", report["device_health"])
             self.assertEqual(report["logs"]["format"], "hatch-link-application-log-v1")
             self.assertEqual(report["logs"]["sensitivity"], "restricted")
             self.assertTrue(report["logs"]["contains_pii"])

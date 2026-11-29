@@ -241,7 +241,11 @@ void heap_caps_free(void *memory)
 
 size_t heap_caps_get_total_size(uint32_t caps)
 {
-    (void)caps;
+    /* The C6 has no PSRAM (so no Live call, muse_call_supported()). */
+    const char *which = getenv("MUSE_SIM_BOARD");
+    if ((caps & MALLOC_CAP_SPIRAM) && which && !strcmp(which, "c6")) {
+        return 0;
+    }
     return 256u * 1024u * 1024u;
 }
 
@@ -260,6 +264,14 @@ size_t muse_sim_strlcpy(char *destination, const char *source, size_t size)
         destination[copy_length] = '\0';
     }
     return source_length;
+}
+
+size_t muse_sim_strlcat(char *destination, const char *source, size_t size)
+{
+    size_t used = 0;
+    while (used < size && destination[used]) used++;
+    if (used == size) return size + strlen(source);
+    return used + muse_sim_strlcpy(destination + used, source, size - used);
 }
 #endif
 
