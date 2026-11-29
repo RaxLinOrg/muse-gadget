@@ -46,6 +46,14 @@ enum {
     C_ACC,
     C_SHADOW,
     C_HEART,
+    /* The pet buttons' icons, which this fork's renderer draws. No pose the
+     * harness sends shows one, so no pixel below ever carries these indices --
+     * but the palette they sit in is compared entry for entry, so the oracle
+     * has to hold the same colours in the same places. */
+    C_CARROT,
+    C_LEAF,
+    C_GIFT,
+    C_RIBBON,
     C_WHITE,
     C_COUNT,
 };
@@ -94,6 +102,10 @@ static const uint32_t FIXED[C_COUNT] = {
     [C_TONGUE] = 0xe86a7a,
     [C_SHADOW] = 0x16101f,
     [C_HEART] = 0xff4f8b,
+    [C_CARROT] = 0xff8a3d,
+    [C_LEAF] = 0x5fd16a,
+    [C_GIFT] = 0xff5c7a,
+    [C_RIBBON] = 0xffd24f,
     [C_WHITE] = 0xffffff,
 };
 

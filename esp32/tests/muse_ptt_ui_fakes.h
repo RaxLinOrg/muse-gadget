@@ -157,6 +157,12 @@ typedef int lv_align_t;
 typedef struct lv_obj lv_obj_t;
 typedef struct lv_display lv_display_t;
 typedef struct lv_indev lv_indev_t;
+/* This fork's muse_page.h, which muse_input.c includes for its `page=` verb,
+ * hands out fonts; its muse_settings_ui.h takes an event callback. Opaque here
+ * like the rest: the harness never calls through either. */
+typedef struct lv_font lv_font_t;
+typedef struct lv_event lv_event_t;
+typedef void (*lv_event_cb_t)(lv_event_t *);
 
 typedef int nvs_handle_t;
 typedef int nvs_open_mode_t;

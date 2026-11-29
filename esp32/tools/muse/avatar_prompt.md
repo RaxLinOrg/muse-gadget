@@ -22,8 +22,9 @@ One complete C file in a single ```c fenced block, and nothing after it.
 Keep the "// Copyright (c) Meta Platforms, Inc. and affiliates." line at
 the top. The file must compile without warnings with `cc -O2 -Wall` on a
 desktop and with ESP-IDF's GCC. Include only <math.h>, <stdbool.h>,
-<stdint.h>, <stdlib.h>, <string.h>, "muse_pixel.h" and "muse_speaking.h"
-(the speaking gestures the current file uses).
+<stdint.h>, <stdlib.h>, <string.h>, "muse_pixel.h", "muse_speaking.h"
+(the speaking gestures the current file uses) and "muse_pet_icons.h" (the
+crumb, note and heart the pet buttons show, which the current file draws).
 
 HARDWARE
 ESP32-S3 at 240 MHz renders at 25 fps (40 ms per frame). ESP32-C6 at 160 MHz

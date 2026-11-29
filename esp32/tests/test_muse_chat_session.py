@@ -79,8 +79,18 @@ static char last_caption[EV_TEXT];
 static int done_events;
 static int64_t clock_us = 12345;
 static char done_text[EV_TEXT], console_type[32], console_fields[128];
-enum mark_t { M_TEXT, M_DONE, M_SENT };
+/* Upstream's start_tts() leaves the speech hook documented and unimplemented;
+ * this fork implements it, so the sliced start_tts() reaches for the speaker
+ * switch, the fetch, and an M_TTS mark. Faked so that no fetch starts, which
+ * is the silent, reading-paced path every assertion below was written for. */
+enum mark_t { M_TEXT, M_DONE, M_SENT, M_TTS };
 static void mark(mark_t) {}
+static bool muse_settings_speaker_on() { return true; }
+static bool muse_tts_begin(const char *) { return false; }
+/* minimp3 is header-only and this harness takes only its declarations, so the
+ * decoder reset start_tts() would do on the speaking path needs a body to link
+ * against even though no fetch ever starts here. */
+void mp3dec_init(mp3dec_t *) {}
 static int64_t now_us() { return clock_us; }
 static void emit(muse_hatch_ev_t type, const char *text) {
     if (s_turn.text) return;

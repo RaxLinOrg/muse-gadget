@@ -52,6 +52,20 @@ static void update_chrome(float now) { (void)now; }
 static void update_card_wake(void) {}   /* test_muse_ptt_ui */
 static void volume_watch(void) {}   /* The outside volume overlay */
 static bool muse_menu_tick(float now) { (void)now; return false; }
+/* This fork's additions to frame_tick(): the three pet buttons it shows or
+ * hides from the setting, and the UI watchdog beat. s_pet[0] stays NULL, so
+ * the block is skipped -- the buttons are built by the LVGL page this harness
+ * does not run -- but it still has to compile. */
+static void *s_pet[3];
+#define LV_OBJ_FLAG_HIDDEN 1
+static bool lv_obj_has_flag(void *obj, int flag) { (void)obj; (void)flag; return false; }
+static void lv_obj_set_flag(void *obj, int flag, bool on) { (void)obj; (void)flag; (void)on; }
+static bool muse_settings_pet_on(void) { return false; }
+static void muse_ui_watchdog_beat(void) {}
+/* The reaction the fork's pose carries. No reaction is running here, which
+ * leaves the face in the mode these scenarios assert on. */
+muse_reaction_t muse_state_reaction(void) { return MUSE_REACT_HEART; }
+float muse_state_reaction_age(void) { return 0; }
 static int lv_obj_get_scroll_x(void *obj) { (void)obj; return 0; }
 static int lv_obj_get_x(void *obj) { (void)obj; return 0; }   /* the home tile's place in the tileview */
 static void invalidate_muse(void) {}

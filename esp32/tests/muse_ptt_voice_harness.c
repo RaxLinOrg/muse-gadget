@@ -66,6 +66,11 @@ void muse_wakeword_status(muse_wakeword_status_t *out) { *out = (muse_wakeword_s
 #endif
 
 void muse_f2_arm(int restart_s) { (void)restart_s; }
+/* This fork's pet clips live beside the LVGL UI, which this harness does not
+ * build; muse_voice.c still asks after them from the voice task. Nothing is
+ * ever playing here, which is the path every scenario below assumes. */
+bool muse_pet_sound_busy(void) { return false; }
+void muse_pet_sound_pump(void) {}
 void muse_f2_print_result(void) {}
 struct test_queue { muse_input_event_t items[64]; int n; } queue;
 static int scenario, frame, starts, ends, allocations, notes, writes, delivered, tail_reads;
