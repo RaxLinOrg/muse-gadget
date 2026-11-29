@@ -175,7 +175,6 @@ add_executable(muse_simulator
     src/sim_board.c
     src/sim_platform.c
     src/sim_services.c
-    src/sim_fork_stubs.c   # this fork's device-only calls, stubbed
     "${MUSE_COMPONENT_DIR}/muse_ui.c"
     "${MUSE_COMPONENT_DIR}/muse_options.c"
     "${MUSE_COMPONENT_DIR}/muse_options_ui.c"
@@ -196,6 +195,15 @@ target_include_directories(muse_simulator PRIVATE
     "${MUSE_COMPONENT_DIR}/../network_proxy/include"
     "${MUSE_COMPONENT_DIR}/../../../protocols"
 )
+
+# This fork's device-only calls, stubbed. It is a target_sources() rather than
+# another line in add_executable() above because tests/test_simulator_avatar_selection.py
+# slices this file from `set(MUSE_COMPONENT_DIR` to `target_include_directories(muse_simulator`
+# and configures that block against a tree holding only upstream's sim_*.c --
+# a fork-only source named inside the slice makes that cmake run fail. Placed
+# here it is still in the target's SOURCES when the test targets below read
+# them into ${caption_sources}.
+target_sources(muse_simulator PRIVATE src/sim_fork_stubs.c)
 
 # The v1.0 screens (home, Status, Settings, the passcode, haptics tests) and
 # Live call (its screens and subtitles), with the simulator's stand-ins for the
