@@ -4146,21 +4146,6 @@ __attribute__((weak)) void muse_pixel_set_background(uint32_t rgb) {(void)rgb;}
 
 void muse_ui_page_name(char *buf, size_t n)
 {
-    /* Before anything else in the frame: this is the pulse the UI watchdog
- * reads, and it should mean "the timer ran", not "the frame finished". */
-    muse_ui_watchdog_beat();
-
-#if LV_USE_SNAPSHOT
-    if (s_bench_hang > 0) {
-        int secs = s_bench_hang;
-        s_bench_hang = 0;
-        /* A delay, not a spin: a UI task waiting on a mutex it will never get
-         * is blocked, not busy, and the two look different to everything that
-         * might notice -- the idle task keeps running, which is exactly why
-         * the ordinary task watchdog would not see this. */
-        vTaskDelay(pdMS_TO_TICKS(secs * 1000));
-    }
-#endif
     const char *pass = muse_passcode_ui_page_name();   /* the passcode screens: "keypad", "wait", "forgot", "locked" */
     if (pass) {
         snprintf(buf, n, "passcode/%s", pass);
@@ -4468,6 +4453,21 @@ static void mode_watch(lv_timer_t *timer)
 static void frame_tick(lv_timer_t *timer)
 {
     (void)timer;
+    /* Before anything else in the frame: this is the pulse the UI watchdog
+     * reads, and it should mean "the timer ran", not "the frame finished". */
+    muse_ui_watchdog_beat();
+
+#if LV_USE_SNAPSHOT
+    if (s_bench_hang > 0) {
+        int secs = s_bench_hang;
+        s_bench_hang = 0;
+        /* A delay, not a spin: a UI task waiting on a mutex it will never get
+         * is blocked, not busy, and the two look different to everything that
+         * might notice -- the idle task keeps running, which is exactly why
+         * the ordinary task watchdog would not see this. */
+        vTaskDelay(pdMS_TO_TICKS(secs * 1000));
+    }
+#endif
 #if CONFIG_MUSE_PERF
     int64_t t0 = esp_timer_get_time();
     frame_tick_body();
