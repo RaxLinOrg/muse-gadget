@@ -175,6 +175,39 @@ back over USB days later -- and takes its 512 KB out of `mg_queue` so that no
 offset above it moves. The assertions now go by name, with the end-of-flash
 check on whatever row is last, which is the fact either table means.
 
+### The host harnesses had to learn this fork's features
+
+The last four reds were one pattern in four costumes: upstream's harnesses
+compile upstream's code, and this fork's features reach into them.
+
+| Test | What the fork added | Fix |
+|---|---|---|
+| `test_muse_chat_session` | a real `start_tts()` where upstream documents a hook | fake the speaker switch and fetch (silent path), `M_TTS`, a `mp3dec_init` body |
+| `test_muse_ptt_ui` | fork-only `muse_page.h`, an `lv_event_cb_t` parameter, the pet buttons in `frame_tick`, the watchdog beat | opaque `lv_font_t` / `lv_event_t` typedefs; fakes in the frame and voice harnesses |
+| `test_speaking_animation` | the renderer draws the pet icons | `tools/muse/avatar_prompt.md` names `muse_pet_icons.h` among the permitted includes |
+| `test_muse_pixel_perf` | `C_CARROT`, `C_LEAF`, `C_GIFT`, `C_RIBBON` in the palette | mirror them into `tests/muse_pixel_perf_reference.c` |
+
+The pixel-perf one is the only one that was a defect rather than a harness
+gap, and it is worth understanding. The oracle compares the production renderer
+against an independent reference frame by frame: pixel indices, part masks and
+then the palette, entry for entry. Indices and masks matched, because no pose
+the harness sends draws a pet icon -- so the four new colours were never
+*used*. Only `C_COUNT` diverged. Had the four been inserted anywhere but at the
+end, every index above them would have shifted and the mismatch would have been
+loud; added last, they were silent until the count was checked. Anything added
+to that palette has to go into both files.
+
+One of the reds was mine rather than the merge's: `src/sim_fork_stubs.c` was a
+line inside the block `tests/test_simulator_avatar_selection.py` slices out of
+`simulator/CMakeLists.txt` and configures against a tree holding only
+upstream's `sim_*.c`. It is a `target_sources()` after the include directories
+now -- outside the slice, still inside the target's `SOURCES` by the time the
+harness targets read `${caption_sources}`.
+
+**The branch is green: 49 checks passing, nothing failing.**
+
+![PR #15's checks, all green on a784b5a](assets/upstream-sync-ci-green.png)
+
 The useful lesson is the method, not the answer: when a board fails here and
 passes upstream, build *their* tree at the merged commit and `nm` the ELF.
 Four hours of reading configs said "upstream's problem"; one build and one
