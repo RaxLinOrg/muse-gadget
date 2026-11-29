@@ -76,7 +76,9 @@
 #include "muse_home.h"
 #endif
 #include "muse_menu.h"
-#include "muse_page.h"
+#if !CONFIG_MUSE_UI_FREEINK
+#include "muse_page.h"   /* pulls in lvgl.h; e-paper builds use FreeInk */
+#endif
 #include "muse_pet_sound.h"
 #include "muse_crash_log.h"
 #if CONFIG_MUSE_MIRROR
@@ -2570,6 +2572,7 @@ static bool console_command(char *line, bool whole)
         }
         return true;
     }
+#if !CONFIG_MUSE_UI_FREEINK
     /* `page=<name>:<rest>` drives a registered page from the console. The
      * pages themselves say what <rest> means. */
     if (!strncmp(line, "page=", 5)) {
@@ -2588,6 +2591,7 @@ static bool console_command(char *line, bool whole)
         fflush(stdout);
         return true;
     }
+#endif
 #if CONFIG_MUSE_MOTION_GESTURES
     if (!strcmp(line, "motion")) {
         muse_motion_status();
@@ -2896,9 +2900,9 @@ static bool console_command(char *line, bool whole)
         return true;
     }
     if (!strcmp(line, "ui=settings") || !strcmp(line, "ui=face")) {
-        /* MUSE_PAGES_MAX + 1 is past the last tile, so it lands on settings.
-         * The face asks by name, not by index 0: the latest reply is there
-         * now where the face used to be. */
+        /* Both ask by name. Neither is a fixed index any more: settings is
+         * last and the count moves with the registered pages, and the face
+         * is no longer 0 -- the latest reply is there now. */
         muse_ui_bench_page(!strcmp(line, "ui=settings") ? MUSE_UI_BENCH_SETTINGS : MUSE_UI_BENCH_FACE);
         return true;
     }

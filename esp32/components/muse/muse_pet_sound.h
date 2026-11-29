@@ -30,6 +30,21 @@
  * Credits and licence are in pet_sounds.md beside this file.
  */
 
+/*
+ * muse_pet_sound.c is built beside the LVGL UI, which is where the pet buttons
+ * live, so an e-paper board drawing through FreeInk has no pet buttons and no
+ * clips to play -- but muse_voice.c asks after them from the voice task, which
+ * every board runs. These do nothing there, rather than make an upstream file
+ * carry a fork-only #if around each call.
+ */
+#if CONFIG_MUSE_UI_FREEINK
+
+static inline void muse_pet_sound_play(muse_reaction_t r) { (void)r; }
+static inline void muse_pet_sound_pump(void) {}
+static inline bool muse_pet_sound_busy(void) { return false; }
+
+#else
+
 /* Ask for the clip that goes with a reaction; returns at once. A reaction with
  * no clip, or a request while one is already playing, is ignored. */
 void muse_pet_sound_play(muse_reaction_t r);
@@ -40,3 +55,5 @@ void muse_pet_sound_pump(void);
 
 /* True while a clip is waiting or playing: the voice task must stay awake. */
 bool muse_pet_sound_busy(void);
+
+#endif

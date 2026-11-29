@@ -2,12 +2,17 @@ menu "Muse radio page"
 
 config MUSE_RADIO_ENABLED
     bool "Internet radio page"
-    default y
-    # A tile in the Muse LVGL UI, so it needs lvgl, which only the muse
-    # component pulls in and only when MUSE_ENABLED. Without this a board
-    # built with no Muse board selected still compiles the page, and the
-    # first thing it reaches for is lvgl.h.
-    depends on MUSE_ENABLED
+    # On by default only on the board this fork is built for. These pages
+    # are not free -- the 8 MB boards have app slots this tree no longer
+    # fits in with them on -- and every other board in the matrix gets
+    # them by asking.
+    default y if MUSE_BOARD_WAVESHARE_S3_175C
+    # A tile in the Muse LVGL UI, so it needs lvgl. Only the muse component
+    # pulls lvgl in, only when MUSE_ENABLED, and the e-paper boards have
+    # MUSE_ENABLED but draw through FreeInk instead -- so both halves are
+    # needed. Without them such a board compiles the page and the first
+    # thing it reaches for is lvgl.h.
+    depends on MUSE_ENABLED && !MUSE_UI_FREEINK
     help
         Adds a swipe page listing a handful of internet radio stations and
         plays the one you tap through the speaker. Turning this off leaves

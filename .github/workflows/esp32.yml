@@ -344,22 +344,20 @@ jobs:
           - board: muse-sensecap-watcher-gadget
             target: esp32s3
             overlays: ";devices/sdkconfig.muse;devices/sdkconfig.muse-sensecap-watcher;devices/sdkconfig.muse-sensecap-watcher-gadget"
-          - board: muse-watcher-power-test
-            target: esp32s3
-            overlays: ";devices/sdkconfig.muse;devices/sdkconfig.muse-sensecap-watcher;devices/sdkconfig.muse-watcher-power-test"
+          # The four Muse -power-test images are not built here. They are
+          # upstream's power-measurement firmware, which nothing in this fork
+          # flashes, and they do not link in this tree: muse_power_test.c owns
+          # almost all 8 KB of RTC slow memory by design, and upstream's build
+          # gets away with it because --gc-sections drops muse_battery.c's own
+          # 2,060-byte RTC block, which its power-test image never references.
+          # This fork does reference it, through the battery the UI draws, so
+          # the region overflows by 2,036 bytes. Restoring these four entries
+          # means first giving that block somewhere to live.
+          # (reterminal-sticky-power-test is a different board and still built.)
           # The opt-in "Hey Muse" wake word (not on the web flasher).
           - board: muse-sensecap-watcher-wakeword
             target: esp32s3
             overlays: ";devices/sdkconfig.muse;devices/sdkconfig.muse-sensecap-watcher;devices/sdkconfig.muse-wakeword"
-          - board: muse-waveshare-s3-175c-power-test
-            target: esp32s3
-            overlays: ";devices/sdkconfig.muse;devices/sdkconfig.muse-waveshare-s3-175c;devices/sdkconfig.muse-waveshare-s3-175c-power-test"
-          - board: muse-waveshare-s3-216-power-test
-            target: esp32s3
-            overlays: ";devices/sdkconfig.muse;devices/sdkconfig.muse-waveshare-s3-216;devices/sdkconfig.muse-waveshare-s3-216-power-test"
-          - board: muse-aipi-power-test
-            target: esp32s3
-            overlays: ";devices/sdkconfig.muse;devices/sdkconfig.muse-aipi;devices/sdkconfig.muse-aipi-power-test"
           - board: muse-m5stack-cardputer-adv
             target: esp32s3
             overlays: ";devices/sdkconfig.muse;devices/sdkconfig.muse-m5stack-cardputer-adv"

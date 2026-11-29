@@ -121,11 +121,49 @@ not there at all.** Upstream's power-test image never references it, so
 `--gc-sections` drops it; this fork does reference it, through the battery the
 UI draws, and 2,060 bytes do not fit in the 28 that are left.)*
 
-So the choice is this fork's to make: stop drawing the battery on a power-test
-image so the linker can drop the block again, shrink `SAVED_MAX` when
-`CONFIG_MUSE_POWER_TEST` is set, or drop the three `-power-test` boards from
-this fork's CI matrix, since they are upstream's power-measurement images and
-nothing here flashes them.
+**Resolved by dropping them from CI.** The four Muse `-power-test` entries are
+out of `.github/workflows/esp32.yml`, with the measurement written beside the
+gap. They are upstream's power-measurement firmware and nothing here flashes
+them, so the alternatives -- stop drawing the battery on a power-test image, or
+shrink `SAVED_MAX` under `CONFIG_MUSE_POWER_TEST` -- would both mean diverging
+further inside files this fork otherwise tracks byte for byte. Restoring the
+entries means first giving that 2 KB somewhere to live.
+(`reterminal-sticky-power-test` is a different board and still built.)
+
+A second `lvgl.h` path turned up in the same CI run, on the e-paper boards:
+`muse_input.c` included `muse_page.h` unconditionally for the fork's `page=`
+verb, while every other LVGL-only header there sits behind
+`#if !CONFIG_MUSE_UI_FREEINK`. Now it does too, along with the verb itself.
+
+Behind it was a link error of the same shape: `muse_pet_sound.c` is built
+beside the LVGL UI, where the pet buttons are, but `muse_voice.c` asks whether
+a clip is playing from the voice task, which every board runs. The fork's own
+`muse_pet_sound.h` now gives all three functions `static inline` no-ops under
+`CONFIG_MUSE_UI_FREEINK`, so the one fork-only `#if` sits in a fork-only header
+instead of three places inside an upstream file.
+
+### The fork's pages are opt-in now
+
+Two of the three remaining failures had one cause. `muse_clock`, `muse_radar`
+and `muse_radio` are this fork's own pages, written for one board and defaulted
+to `y`; upstream's CI then compiled them for roughly sixty. On the e-paper
+boards that meant reaching for `lvgl.h` on a tree that draws through FreeInk,
+and on `muse-ai-passport` it meant `muse-gadget.bin` outgrowing every app slot
+in `partitions_muse_8mb.csv`.
+
+So each of the three now reads:
+
+```
+default y if MUSE_BOARD_WAVESHARE_S3_175C
+depends on MUSE_ENABLED && !MUSE_UI_FREEINK
+```
+
+The 1.75C -- the board this fork exists for -- is unchanged, and the pages are
+one Kconfig line away on anything else. The `depends on` has two halves and
+needs both: only the `muse` component pulls lvgl in, and only under
+`MUSE_ENABLED`, but an e-paper board has `MUSE_ENABLED` set and draws through
+FreeInk, so `MUSE_ENABLED` alone still lets the page compile and reach for a
+header that is not there.
 
 The useful lesson is the method, not the answer: when a board fails here and
 passes upstream, build *their* tree at the merged commit and `nm` the ELF.

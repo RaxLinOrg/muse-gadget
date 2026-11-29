@@ -969,8 +969,13 @@ static void ui_task(void *arg)
             if (!s_settings && !s_image_shown) {
                 float mode_t;
                 muse_state_mode(&mode_t);
+                /* react_t = 0 means no reaction is running, which leaves the
+                 * reaction itself at its default: these two time an animation,
+                 * and a panel that takes a second to refresh cannot show one.
+                 * The happiness a reaction leaves behind does come through. */
                 muse_pose_t pose = {.mode = s_face.mode, .t = now, .mode_t = mode_t,
-                                    .level = s_level, .happy = muse_state_happiness(), .working = 0};
+                                    .level = s_level, .happy = muse_state_happiness(),
+                                    .reaction = MUSE_REACT_HEART, .react_t = 0, .working = 0};
                 if (pose.mode == MUSE_MODE_SPEAKING && muse_voice_reply_waiting()) pose.mode = MUSE_MODE_IDLE;
                 muse_pixel_render(&pose);
                 render_art(s_face.answering ? s_read.px : s_canvas_px);
