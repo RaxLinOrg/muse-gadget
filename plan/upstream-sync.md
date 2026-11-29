@@ -81,6 +81,39 @@ at `0x1000000`.
 *(how: the bootloader printed the new table on the next boot —
 `coredump 0x00f80000 0x00080000`.)*
 
+## What CI found that nothing here could
+
+The merge also brought upstream's GitHub Actions. **Nothing in this fork had
+ever run them** -- there is no workflow run on `main` in the repository's
+history -- so the first green-to-red was not the merge breaking things, it was
+the first time anyone compiled this fork for the full board matrix, built the
+UI simulator, or ran the host tests. 18 jobs failed. Four causes, all of them
+older than the merge:
+
+| What failed | Cause |
+|---|---|
+| 8 board groups, `lvgl.h: No such file` | `muse_clock`, `muse_radar` and `muse_radio` defaulted to `y` on every board. They are tiles in the LVGL UI, and only `MUSE_ENABLED` pulls lvgl in. Now `depends on MUSE_ENABLED`. |
+| 4 board groups, `-Werror=format-truncation` | `muse_radar_ais.c` formatted a `uint32_t` MMSI into `id[10]`. Ten digits plus a terminator does not fit; an MMSI is nine, so it is bounded to nine now. |
+| 3 UI simulator jobs | The simulator had never linked this fork: `vTaskDelay` in the bench-hang block (no scheduler there), then the UI watchdog, the pet sound and two settings switches. Stubs in `simulator/src/sim_fork*_stubs.c`. |
+| `test_sticky_board_wiring` | Asserts upstream's literal `#define CJK_FONT`. This fork replaced it with `cjk_font()` when Traditional Chinese went in, so the test had been wrong about this tree for weeks -- it had just never run. |
+
+**And one real bug, which is the reason this was worth doing.** Upstream's
+`muse_ui_bench_page()` takes a `bool settings`; this fork's takes a tile index.
+The merge left two of upstream's `muse_ui_bench_page(true)` calls in
+`muse_input.c`, where `true` now means index 1. So `ui.settings=<page>` opened
+the requested settings page and then swiped away to the face. Both now ask by
+name, and `MUSE_UI_BENCH_SETTINGS` sits beside `MUSE_UI_BENCH_FACE` so the next
+tile-order change cannot quietly redirect a caller.
+
+*(how: the simulator's avatar harnesses assert that selecting Settings does not
+tick avatar motion. They caught it the first time they ever linked.)*
+
+One failure is left red on purpose: `.rtc_noinit` overflows `rtc_slow_seg` by
+2,036 bytes on the three `-power-test` variants. Every `RTC_NOINIT_ATTR` in the
+tree is upstream's, and upstream's own CI is green, so something this fork
+configures tips it over. Those are upstream's power-measurement images, which
+nothing here flashes.
+
 ## Findings
 
 - Builds on ESP-IDF **v6.0.3**, not v6.0.1 — upstream's `sdkconfig.defaults`

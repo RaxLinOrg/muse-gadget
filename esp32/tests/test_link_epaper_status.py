@@ -116,8 +116,14 @@ class LinkEpaperStatusTest(unittest.TestCase):
         self.assertIn("CONFIG_HOMEHUB_LED_BACKEND_STICKY_SSD1677 || CONFIG_MUSE_BOARD_RETERMINAL_STICKY", sensor)
         self.assertIn("reTerminal Sticky*", (ROOT / "devices/README.md").read_text())
         ui = (ROOT / "components/muse/muse_ui.c").read_text()
-        self.assertIn("#define CJK_FONT muse_font_cjk_16", ui)
-        self.assertIn("font.fallback = &CJK_FONT;", ui)
+        # Upstream picks the CJK face with a CJK_FONT define. This fork
+        # chooses at run time instead, because it also carries the
+        # Traditional faces and chains level 2 behind level 1 -- so the
+        # same two facts are asserted against cjk_font(): that the plain
+        # build still lands on muse_font_cjk_16, and that the caption
+        # falls back to whatever it returns.
+        self.assertIn("return &muse_font_cjk_16;", ui)
+        self.assertIn("font.fallback = cjk_font();", ui)
         self.assertIn("s_reply_lbl = make_label(face, font, COLOR_CAPTION);", ui)
 
     def test_sticky_link_profile_is_independent(self):

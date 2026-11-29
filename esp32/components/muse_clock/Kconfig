@@ -3,6 +3,11 @@ menu "Muse clock page"
 config MUSE_CLOCK_ENABLED
     bool "Clock and weather page"
     default y
+    # A tile in the Muse LVGL UI, so it needs lvgl, which only the muse
+    # component pulls in and only when MUSE_ENABLED. Without this a board
+    # built with no Muse board selected still compiles the page, and the
+    # first thing it reaches for is lvgl.h.
+    depends on MUSE_ENABLED
     help
         Adds a swipe page between the character and settings showing the
         time, the date and a three-day forecast. Turning this off leaves the

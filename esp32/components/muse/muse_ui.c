@@ -4245,9 +4245,12 @@ static void frame_tick_body(void)
 #endif
     run_posted();   /* a bench press that reads LVGL's objects (muse_ui_run_in_lvgl) */
 #if LV_USE_SNAPSHOT
-    if (s_bench_page >= 0 || s_bench_page == MUSE_UI_BENCH_FACE) {
+    if (s_bench_page >= 0 || s_bench_page == MUSE_UI_BENCH_FACE
+        || s_bench_page == MUSE_UI_BENCH_SETTINGS) {
         bool face = s_bench_page == MUSE_UI_BENCH_FACE;
-        int want = s_bench_page < s_tile_n ? s_bench_page : s_tile_n - 1;
+        /* Settings is the last tile; so is an index past the end. */
+        int idx = s_bench_page == MUSE_UI_BENCH_SETTINGS ? s_tile_n : s_bench_page;
+        int want = idx < s_tile_n ? idx : s_tile_n - 1;
         s_bench_page = -1;
         if (s_tv) lv_tileview_set_tile(s_tv, face ? s_face : s_tile_obj[want], LV_ANIM_OFF);
     }
@@ -4458,7 +4461,10 @@ static void frame_tick(lv_timer_t *timer)
      * reads, and it should mean "the timer ran", not "the frame finished". */
     muse_ui_watchdog_beat();
 
-#if LV_USE_SNAPSHOT
+    /* ESP_PLATFORM: the simulator has no scheduler to block, and no UI
+     * watchdog for this to be seen by -- freezing its one thread would only
+     * freeze the simulator. */
+#if LV_USE_SNAPSHOT && defined(ESP_PLATFORM)
     if (s_bench_hang > 0) {
         int secs = s_bench_hang;
         s_bench_hang = 0;

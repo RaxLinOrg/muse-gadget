@@ -68,9 +68,14 @@ bool muse_ui_run_in_lvgl(void (*fn)(const char *arg), const char *arg);
 /* Slide back to the face (e.g. when a talk starts). */
 void muse_ui_show_face(void);
 
-/* muse_ui_bench_page(): the face, wherever it sits. Index 0 used to be the
- * face; with CONFIG_MUSE_LATEST_REPLY the latest reply is there instead. */
+/* muse_ui_bench_page() takes a tile index, where upstream's took a bool for
+ * "settings". These two name the tiles that move: the face, because index 0
+ * used to be it and with CONFIG_MUSE_LATEST_REPLY the latest reply is there
+ * now, and settings, because it is last and the count depends on how many
+ * pages registered. Ask by name and a changed tile order cannot silently
+ * send a caller somewhere else. */
 #define MUSE_UI_BENCH_FACE (-2)
+#define MUSE_UI_BENCH_SETTINGS (-3)
 /* Settings sub-pages turn off the tile swipe so they can use horizontal gestures. */
 void muse_ui_set_swipe_enabled(bool enabled);
 /* Temporarily applies a brightness while a slider is dragged. */

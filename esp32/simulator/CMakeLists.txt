@@ -175,6 +175,7 @@ add_executable(muse_simulator
     src/sim_board.c
     src/sim_platform.c
     src/sim_services.c
+    src/sim_fork_stubs.c   # this fork's device-only calls, stubbed
     "${MUSE_COMPONENT_DIR}/muse_ui.c"
     "${MUSE_COMPONENT_DIR}/muse_options.c"
     "${MUSE_COMPONENT_DIR}/muse_options_ui.c"
@@ -447,6 +448,7 @@ if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_simulator.py
     )
     # The card list's real type sets, icons, home geometry and haptics test core (Developer > Tests > Vibration).
     set(muse_settings_sources
+        src/sim_fork_settings_stubs.c   # this fork's page registry and switches
         "${MUSE_COMPONENT_DIR}/muse_keypad.c"
         "${MUSE_COMPONENT_DIR}/muse_lang.c"
         "${MUSE_COMPONENT_DIR}/muse_text.c"

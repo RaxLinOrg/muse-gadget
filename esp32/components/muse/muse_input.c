@@ -2899,7 +2899,7 @@ static bool console_command(char *line, bool whole)
         /* MUSE_PAGES_MAX + 1 is past the last tile, so it lands on settings.
          * The face asks by name, not by index 0: the latest reply is there
          * now where the face used to be. */
-        muse_ui_bench_page(!strcmp(line, "ui=settings") ? MUSE_PAGES_MAX + 1 : MUSE_UI_BENCH_FACE);
+        muse_ui_bench_page(!strcmp(line, "ui=settings") ? MUSE_UI_BENCH_SETTINGS : MUSE_UI_BENCH_FACE);
         return true;
     }
     if (!strncmp(line, "ui=", 3) && line[3] >= '0' && line[3] <= '9' && !line[4]) {
@@ -2945,7 +2945,7 @@ static bool console_command(char *line, bool whole)
     }
     if (!strncmp(line, "ui.settings=", 12)) {
         if (muse_settings_ui_bench_open(line + 12)) {
-            muse_ui_bench_page(true);
+            muse_ui_bench_page(MUSE_UI_BENCH_SETTINGS);
         } else {
             printf("@ui.error unknown settings page \"%s\": home wifi muse ble sound sleep battery talk about "
                    "developer passcode watchface tests vibration\n", line + 12);
@@ -2955,7 +2955,7 @@ static bool console_command(char *line, bool whole)
     }
 #if CONFIG_MUSE_AVATAR_SYNC && CONFIG_MUSE_UI_THEME
     if (!strncmp(line,"ui.settings.action=",19)) {
-        if (muse_settings_ui_bench_action(line+19)) muse_ui_bench_page(true);
+        if (muse_settings_ui_bench_action(line+19)) muse_ui_bench_page(MUSE_UI_BENCH_SETTINGS);
         else {printf("@ui.error settings action must be primary or back, with no action pending\n");fflush(stdout);}
         return true;
     }

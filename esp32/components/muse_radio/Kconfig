@@ -3,6 +3,11 @@ menu "Muse radio page"
 config MUSE_RADIO_ENABLED
     bool "Internet radio page"
     default y
+    # A tile in the Muse LVGL UI, so it needs lvgl, which only the muse
+    # component pulls in and only when MUSE_ENABLED. Without this a board
+    # built with no Muse board selected still compiles the page, and the
+    # first thing it reaches for is lvgl.h.
+    depends on MUSE_ENABLED
     help
         Adds a swipe page listing a handful of internet radio stations and
         plays the one you tap through the speaker. Turning this off leaves

@@ -3,6 +3,11 @@ menu "Muse radar page"
 config MUSE_RADAR_ENABLED
     bool "Radar page"
     default y
+    # A tile in the Muse LVGL UI, so it needs lvgl, which only the muse
+    # component pulls in and only when MUSE_ENABLED. Without this a board
+    # built with no Muse board selected still compiles the page, and the
+    # first thing it reaches for is lvgl.h.
+    depends on MUSE_ENABLED
     help
         Adds a swipe page showing what is moving around a place you pick:
         aircraft overhead, ships in a strait, or where the rain is. The

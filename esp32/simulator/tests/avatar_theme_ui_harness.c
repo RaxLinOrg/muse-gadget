@@ -75,9 +75,9 @@ int main(void) {
     frame_tick(NULL);assert(!s_avatar_visible);
     muse_avatar_select(MUSE_AVATAR_PERSONAL);frame_tick(NULL);
     unsigned before=motion_ticks;
-    muse_ui_bench_page(true);frame_tick(NULL);
+    muse_ui_bench_page(MUSE_UI_BENCH_SETTINGS);frame_tick(NULL);
     assert(motion_ticks==before); /* Settings never requests a home frame. */
-    muse_ui_bench_page(false);frame_tick(NULL);assert(motion_ticks>before);
+    muse_ui_bench_page(MUSE_UI_BENCH_FACE);frame_tick(NULL);assert(motion_ticks>before);
     int x=s_w/2,y=s_h/2;
     touch(x,y,true);touch(x,y,false);assert(muse_state_happiness()>0);
     frame_tick(NULL);sim_time_advance_us(180000);frame_tick(NULL);
