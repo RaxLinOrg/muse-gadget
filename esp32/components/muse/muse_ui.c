@@ -229,16 +229,32 @@ void muse_page_register(const muse_page_t *page)
     s_reg[s_reg_n++] = page;
 }
 
-/* The pages that got a tile, in tileview order. */
+/* The pages that got a tile, in tileview order. Counted rather than derived
+ * from s_tile_n: the firmware's own tiles are not all on one side of them any
+ * more (the latest reply and Status sit left of the face), and only a
+ * registered page has an s_tile_page entry. */
 int muse_page_count(void)
 {
-    /* The face and settings are the UI's own; the rest are registered. */
-    return s_tile_n > 2 ? s_tile_n - 2 : 0;
+    int n = 0;
+    for (int i = 0; i < s_tile_n; i++) {
+        if (s_tile_page[i]) {
+            n++;
+        }
+    }
+    return n;
 }
 
 const muse_page_t *muse_page_get(int i)
 {
-    return i >= 0 && i < muse_page_count() ? s_tile_page[i + 1] : NULL;
+    if (i < 0) {
+        return NULL;
+    }
+    for (int t = 0; t < s_tile_n; t++) {
+        if (s_tile_page[t] && i-- == 0) {
+            return s_tile_page[t];
+        }
+    }
+    return NULL;
 }
 
 /* Which tile is showing, as an index into s_tile_obj. */
@@ -254,6 +270,8 @@ static int active_tile(void)
         }
     }
     return 0;
+}
+
 static void update_tileview_swipe(void)
 {
     if (!s_tv) return;
@@ -2231,6 +2249,9 @@ static void build_screen(void)
          * list as the firmware's own tiles. The column index is the array
          * index, which is why s_tile_n counts the left-hand tiles first. */
         s_tile_n = 0;
+        for (int i = 0; i < TILES_MAX; i++) {
+            s_tile_page[i] = NULL;   /* only a registered page gets an entry */
+        }
 #if CONFIG_MUSE_LATEST_REPLY
         s_tile_obj[s_tile_n++] = muse_latest_reply_tile();
 #endif

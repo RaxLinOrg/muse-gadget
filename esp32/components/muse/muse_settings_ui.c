@@ -3215,7 +3215,9 @@ static void build_home(lv_obj_t *tile)
         int n = s_plug_n++;
         s_plug[n] = mp;
         s_plug_obj[n] = NULL;
-        s_plug_nav[n] = (page_t){ &s_plug_obj[n], mp->settings_build };
+        /* NULL parent: a plug-in page is reached from the Settings list, so
+         * that is where upstream's back goes. */
+        s_plug_nav[n] = (page_t){ &s_plug_obj[n], mp->settings_build, NULL };
         row(list, mp->settings_icon, mp->settings_title,
             mp->settings_value ? &s_plug_val[n] : NULL, on_nav, &s_plug_nav[n]);
     }

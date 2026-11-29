@@ -622,7 +622,15 @@ const lv_font_t *muse_lang_montserrat(const lv_font_t *font)
 LV_FONT_DECLARE(muse_font_latin_16)
 #endif
 
-#if CONFIG_MUSE_CJK_FONT_NOTO
+/* The Traditional face comes first, as cjk_font() in muse_ui.c has it: with
+ * MUSE_CJK_FONT_NOTO_TC set, muse_font_cjk_16 is not in the build at all. */
+#if CONFIG_MUSE_CJK_FONT_NOTO_TC
+LV_FONT_DECLARE(muse_font_cjk_tc_16)
+#define LABEL_CJK_FONT muse_font_cjk_tc_16
+#if CONFIG_MUSE_CJK_FONT_NOTO_TC_L2
+LV_FONT_DECLARE(muse_font_cjk_tc2_16)
+#endif
+#elif CONFIG_MUSE_CJK_FONT_NOTO
 LV_FONT_DECLARE(muse_font_cjk_noto_16)
 #define LABEL_CJK_FONT muse_font_cjk_noto_16
 #elif CONFIG_MUSE_CJK_FONT
@@ -641,9 +649,19 @@ const lv_font_t *muse_lang_label_font(const char *text, const lv_font_t *plain)
         if (!cjk_fb.get_glyph_dsc) {
             cjk_fb = LABEL_CJK_FONT;
 #if CONFIG_MUSE_LATIN_FONT
-            cjk_fb.fallback = &muse_font_latin_16;
+            const lv_font_t *ascii = &muse_font_latin_16;
 #else
-            cjk_fb.fallback = &lv_font_unscii_16;
+            const lv_font_t *ascii = &lv_font_unscii_16;
+#endif
+#if CONFIG_MUSE_CJK_FONT_NOTO_TC && CONFIG_MUSE_CJK_FONT_NOTO_TC_L2
+            /* Level 1's own fallback is Big5 level 2; the ASCII font goes
+             * behind it, not over it, or the rare half stops drawing. */
+            static lv_font_t cjk_l2;
+            cjk_l2 = muse_font_cjk_tc2_16;
+            cjk_l2.fallback = ascii;
+            cjk_fb.fallback = &cjk_l2;
+#else
+            cjk_fb.fallback = ascii;
 #endif
         }
         return &cjk_fb;
