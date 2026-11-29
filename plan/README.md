@@ -16,6 +16,7 @@ after a week does not mean re-deriving it.
 | [ui-watchdog.md](ui-watchdog.md) | Catching a frozen screen | working | on `main` |
 | [vm-config.md](vm-config.md) | Settings kept on the user's VM | blocked | `feat/vm-config` |
 | [radar.md](radar.md) | Radar page: planes, ships, weather | mockup only | `feat/radar` |
+| [upstream-sync.md](upstream-sync.md) | Sync with upstream main (236 commits) | in progress | `sync/upstream-main` |
 
 ## Conventions
 

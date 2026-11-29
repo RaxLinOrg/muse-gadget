@@ -2896,8 +2896,10 @@ static bool console_command(char *line, bool whole)
         return true;
     }
     if (!strcmp(line, "ui=settings") || !strcmp(line, "ui=face")) {
-        /* MUSE_PAGES_MAX + 1 is past the last tile, so it lands on settings. */
-        muse_ui_bench_page(!strcmp(line, "ui=settings") ? MUSE_PAGES_MAX + 1 : 0);
+        /* MUSE_PAGES_MAX + 1 is past the last tile, so it lands on settings.
+         * The face asks by name, not by index 0: the latest reply is there
+         * now where the face used to be. */
+        muse_ui_bench_page(!strcmp(line, "ui=settings") ? MUSE_PAGES_MAX + 1 : MUSE_UI_BENCH_FACE);
         return true;
     }
     if (!strncmp(line, "ui=", 3) && line[3] >= '0' && line[3] <= '9' && !line[4]) {

@@ -4245,10 +4245,11 @@ static void frame_tick_body(void)
 #endif
     run_posted();   /* a bench press that reads LVGL's objects (muse_ui_run_in_lvgl) */
 #if LV_USE_SNAPSHOT
-    if (s_bench_page >= 0) {
+    if (s_bench_page >= 0 || s_bench_page == MUSE_UI_BENCH_FACE) {
+        bool face = s_bench_page == MUSE_UI_BENCH_FACE;
         int want = s_bench_page < s_tile_n ? s_bench_page : s_tile_n - 1;
         s_bench_page = -1;
-        if (s_tv) lv_tileview_set_tile(s_tv, s_tile_obj[want], LV_ANIM_OFF);
+        if (s_tv) lv_tileview_set_tile(s_tv, face ? s_face : s_tile_obj[want], LV_ANIM_OFF);
     }
     if (s_bench_scroll >= 0) {
         int y = s_bench_scroll;

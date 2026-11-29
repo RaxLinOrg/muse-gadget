@@ -67,6 +67,10 @@ bool muse_ui_run_in_lvgl(void (*fn)(const char *arg), const char *arg);
 
 /* Slide back to the face (e.g. when a talk starts). */
 void muse_ui_show_face(void);
+
+/* muse_ui_bench_page(): the face, wherever it sits. Index 0 used to be the
+ * face; with CONFIG_MUSE_LATEST_REPLY the latest reply is there instead. */
+#define MUSE_UI_BENCH_FACE (-2)
 /* Settings sub-pages turn off the tile swipe so they can use horizontal gestures. */
 void muse_ui_set_swipe_enabled(bool enabled);
 /* Temporarily applies a brightness while a slider is dragged. */
