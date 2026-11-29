@@ -108,11 +108,29 @@ tile-order change cannot quietly redirect a caller.
 *(how: the simulator's avatar harnesses assert that selecting Settings does not
 tick avatar motion. They caught it the first time they ever linked.)*
 
-One failure is left red on purpose: `.rtc_noinit` overflows `rtc_slow_seg` by
-2,036 bytes on the three `-power-test` variants. Every `RTC_NOINIT_ATTR` in the
-tree is upstream's, and upstream's own CI is green, so something this fork
-configures tips it over. Those are upstream's power-measurement images, which
-nothing here flashes.
+**One failure is still open, and it is ours.** `.rtc_noinit` overflows
+`rtc_slow_seg` by 2,036 bytes on the three `-power-test` variants. It first
+looked like upstream's, since every `RTC_NOINIT_ATTR` in the tree is upstream's
+code and the overlays and workflow are byte-identical to theirs. It is not.
+
+*(how: built the same board from upstream's tree at the commit this merge took,
+440e06f, with the same overlays. It links. Then `nm` on that ELF: RTC_SLOW
+holds muse_power_test's 7,664-byte `s_saved`, error_report's 448 and about 50
+bytes besides -- 8,164 of 8,192. **muse_battery.c's own 2,060-byte `s_saved` is
+not there at all.** Upstream's power-test image never references it, so
+`--gc-sections` drops it; this fork does reference it, through the battery the
+UI draws, and 2,060 bytes do not fit in the 28 that are left.)*
+
+So the choice is this fork's to make: stop drawing the battery on a power-test
+image so the linker can drop the block again, shrink `SAVED_MAX` when
+`CONFIG_MUSE_POWER_TEST` is set, or drop the three `-power-test` boards from
+this fork's CI matrix, since they are upstream's power-measurement images and
+nothing here flashes them.
+
+The useful lesson is the method, not the answer: when a board fails here and
+passes upstream, build *their* tree at the merged commit and `nm` the ELF.
+Four hours of reading configs said "upstream's problem"; one build and one
+`nm` said otherwise in a minute.
 
 ## Findings
 
