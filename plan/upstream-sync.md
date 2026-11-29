@@ -165,6 +165,16 @@ needs both: only the `muse` component pulls lvgl in, and only under
 FreeInk, so `MUSE_ENABLED` alone still lets the page compile and reach for a
 header that is not there.
 
+### One more upstream test that encoded upstream's table
+
+`test_wasm_apps.test_apps_are_installed_on_the_gadget` arrived with the merge
+and reads `partitions_muse.csv` by row position: `rows[-1]` had to be
+`mg_queue`, ending at 16 MB. Upstream's table does end there. This fork appends
+`coredump` -- so a panic's backtrace and `muse_crash_log`'s ring can be read
+back over USB days later -- and takes its 512 KB out of `mg_queue` so that no
+offset above it moves. The assertions now go by name, with the end-of-flash
+check on whatever row is last, which is the fact either table means.
+
 The useful lesson is the method, not the answer: when a board fails here and
 passes upstream, build *their* tree at the merged commit and `nm` the ELF.
 Four hours of reading configs said "upstream's problem"; one build and one

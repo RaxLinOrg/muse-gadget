@@ -217,14 +217,18 @@ class WasmAppsTest(unittest.TestCase):
 
     def test_apps_are_installed_on_the_gadget(self):
         # apps and files sit where they always have (a board reflashed over USB
-        # keeps them); only the BLE offline clips' mg_queue follows, to 16 MB.
+        # keeps them); the BLE offline clips' mg_queue follows. Upstream's table
+        # ends there, at 16 MB; this fork appends coredump, and takes the 512 KB
+        # out of mg_queue so that nothing above it moves -- so the assertions go
+        # by name, and the last row is whichever row reaches the end of flash.
         rows = [[c.strip() for c in line.split(",")] for line in read("partitions_muse.csv").splitlines()
                 if line.strip() and not line.startswith("#")]
-        self.assertEqual([r[:5] for r in rows[-3:-1]],
+        by_name = {r[0]: r for r in rows}
+        self.assertEqual([by_name["apps"][:5], by_name["files"][:5]],
                          [["apps", "data", "littlefs", "0x830000", "2M"],
                           ["files", "data", "littlefs", "0xA30000", "4M"]])
-        self.assertEqual(rows[-4][0], "prod_bak")
-        self.assertEqual(rows[-1][0], "mg_queue")
+        self.assertEqual(by_name["mg_queue"][3], "0xE30000")
+        self.assertEqual(rows[rows.index(by_name["apps"]) - 1][0], "prod_bak")
         offsets = [int(r[3], 16) for r in rows]
         self.assertEqual(offsets, sorted(offsets))
         self.assertEqual(int(rows[-1][3], 16) + int(rows[-1][4], 16), 16 * 1024 * 1024)
