@@ -16,14 +16,16 @@ from pathlib import Path
 import os
 import shlex
 import subprocess
+import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # its helpers, also when run from esp32/ as tests.<module>
+from host_cjson import cjson_dir, cjson_source  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 # CI supplies pinned upstream sources; local IDF builds already have cJSON.
-JSON = Path(os.environ.get(
-    "CJSON_SOURCE_DIR", ROOT / "managed_components/espressif__cjson/cJSON"
-))
+JSON = cjson_dir()
 
 
 class LinkReterminalSht4xTest(unittest.TestCase):
@@ -38,7 +40,7 @@ class LinkReterminalSht4xTest(unittest.TestCase):
         cc = shlex.split(os.environ.get("CC", "cc"))
         flags = ["-Wall", "-Wextra", "-Werror", "-DCJSON_NESTING_LIMIT=16", "-I", str(JSON), "-I", str(out)]
         commands = [
-            [*cc, "-std=c11", *flags, "-c", str(JSON / "cJSON.c"), "-o", str(out / "cjson.o")],
+            [*cc, "-std=c11", *flags, "-c", *cjson_source(JSON), "-o", str(out / "cjson.o")],
             [*cc, "-std=c11", *flags, str(ROOT / "tests/link_reterminal_sht4x_harness.c"), str(out / "cjson.o"), "-lm", "-o", str(out / "sht4x")],
         ]
         for cmd in commands:

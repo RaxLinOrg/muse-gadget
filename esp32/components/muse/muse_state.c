@@ -20,11 +20,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/semphr.h"
 
+#include "muse_perf.h"
+#include "muse_lang.h"
 #include "muse_text.h"
 
 #define HAPPY_SECS 1.6f
@@ -40,17 +43,25 @@ static volatile int64_t s_last_poke_us;
 static volatile int64_t s_happy_until_us;
 static volatile muse_reaction_t s_reaction;
 static volatile int64_t s_react_start_us;
+static volatile uint32_t s_happy_seq;
+#if CONFIG_MUSE_REPLY_NOTIFY
+static volatile int64_t s_flash_start_us;   /* 0 = no reply flash */
+#endif
 static volatile bool s_asleep;
+static volatile bool s_own_turn;
 
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static char s_caption[MUSE_CAPTION_MAX];
 static uint32_t s_caption_version;
+static volatile int64_t s_hint_until_us;   /* hint caption expiry; 0 = none pending */
 static SemaphoreHandle_t s_format_lock;
 static EventGroupHandle_t s_wake;
 static volatile int s_page_cols = 16, s_page_lines = 2;
 static volatile int s_cjk_cols, s_cjk_lines;
+static volatile int s_latin_cols, s_latin_lines;
 static muse_power_t s_power = { .battery_pct = -1 };
-static volatile bool s_as_if_battery;
+static const char *TAG = "muse_state";
+static muse_as_if_t s_as_if;   /* ">nap": as if on battery (s_lock) */
 
 static float secs_since(int64_t us)
 {
@@ -69,8 +80,21 @@ void muse_state_init(void)
     s_last_poke_us = now;
 }
 
+void muse_state_set_own_turn(bool own)
+{
+    s_own_turn = own;
+}
+
+bool muse_state_own_turn(void)
+{
+    return s_own_turn;
+}
+
 void muse_state_set_mode(muse_mode_t mode)
 {
+    if (mode == MUSE_MODE_IDLE || mode == MUSE_MODE_BOOT || mode == MUSE_MODE_OFF) {
+        s_own_turn = false;   /* the turn is over (the panel's timer runs again) */
+    }
     if (mode == s_mode) {
         return;
     }
@@ -80,6 +104,7 @@ void muse_state_set_mode(muse_mode_t mode)
     }
     s_mode_since_us = esp_timer_get_time();
     s_mode = mode;
+    muse_perf_mode(mode);
 }
 
 muse_mode_t muse_state_mode(float *secs_in_mode)
@@ -110,29 +135,71 @@ float muse_state_progress(void)
     return s_progress;
 }
 
-void muse_state_set_caption(const char *fmt, ...)
+/* Sets the caption and its expiry (0: none) in one step, so a hint's timer
+ * can never land on a caption set after it. */
+static void set_caption(int64_t until_us, const char *fmt, va_list ap)
 {
     static char buf[sizeof(s_caption)];   /* too big for some callers' stacks */
     xSemaphoreTake(s_format_lock, portMAX_DELAY);
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, ap);
-    va_end(ap);
-    muse_text_to_ascii(buf, sizeof(buf));   /* replies have curly quotes and dashes */
+    /* A format the screen's language has ("LISTENING %.1fs"), then a caption
+     * passed whole as "%s" (a turn's failure). */
+    vsnprintf(buf, sizeof(buf), muse_lang_message(fmt), ap);
+    const char *shown = muse_lang_message(buf);
+    if (shown != buf) {
+        strlcpy(buf, shown, sizeof(buf));
+    }
+    muse_text_to_caption(buf, sizeof(buf));   /* replies have curly quotes and dashes */
 
     portENTER_CRITICAL(&s_lock);
     if (strcmp(buf, s_caption) != 0) {
         memcpy(s_caption, buf, sizeof(s_caption));
         s_caption_version++;
     }
+    s_hint_until_us = until_us;
     portEXIT_CRITICAL(&s_lock);
     xSemaphoreGive(s_format_lock);
+}
+
+void muse_state_set_caption(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    set_caption(0, fmt, ap);
+    va_end(ap);
+}
+
+static void set_hint(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    set_caption(esp_timer_get_time() + MUSE_HINT_MS * 1000LL, fmt, ap);
+    va_end(ap);
+}
+
+void muse_state_set_hint(const char *text)
+{
+    set_hint("%s", text);
+}
+
+bool muse_state_hint_pending(void)
+{
+    portENTER_CRITICAL(&s_lock);
+    bool pending = s_hint_until_us && esp_timer_get_time() <= s_hint_until_us;
+    portEXIT_CRITICAL(&s_lock);
+    return pending;
 }
 
 bool muse_state_caption(char *out, size_t out_len, uint32_t *version)
 {
     bool changed = false;
     portENTER_CRITICAL(&s_lock);
+    if (s_hint_until_us && esp_timer_get_time() > s_hint_until_us) {
+        s_hint_until_us = 0;
+        if (s_caption[0]) {
+            s_caption[0] = '\0';
+            s_caption_version++;   /* the UI redraws: the hint is gone */
+        }
+    }
     if (*version != s_caption_version) {
         strlcpy(out, s_caption, out_len);
         *version = s_caption_version;
@@ -154,11 +221,24 @@ void muse_state_set_cjk_page(int cols, int lines)
     s_cjk_lines = lines;
 }
 
-void muse_state_page(bool cjk, int *cols, int *lines)
+void muse_state_set_latin_page(int cols, int lines)
 {
-    bool own = cjk && s_cjk_cols > 0;
-    *cols = own ? s_cjk_cols : s_page_cols;
-    *lines = own ? s_cjk_lines : s_page_lines;
+    s_latin_cols = cols;
+    s_latin_lines = lines;
+}
+
+void muse_state_page(const char *text, int *cols, int *lines)
+{
+    if (s_cjk_cols > 0 && muse_text_has_cjk(text)) {
+        *cols = s_cjk_cols;
+        *lines = s_cjk_lines;
+    } else if (s_latin_cols > 0 && muse_text_has_latin(text)) {
+        *cols = s_latin_cols;
+        *lines = s_latin_lines;
+    } else {
+        *cols = s_page_cols;
+        *lines = s_page_lines;
+    }
 }
 
 void muse_state_set_power(const muse_power_t *power)
@@ -182,21 +262,56 @@ muse_power_t muse_state_power(void)
 
 bool muse_state_on_battery(void)
 {
+    bool expired;
+    portENTER_CRITICAL(&s_lock);
+    muse_power_t p = s_power;
+    bool as_if = muse_as_if_on(&s_as_if, esp_timer_get_time(), &expired);
+    portEXIT_CRITICAL(&s_lock);
+    if (expired) {
+        /* A forced low-power test on USB dropped the Mosaico's USB link, and the device, still "as if on
+         * battery", stayed asleep and out of reach. */
+        ESP_LOGI(TAG, "as if on battery (bench nap): ended by itself after %d min", (int)(MUSE_AS_IF_BATTERY_US / 60000000));
+        muse_state_nudge();
+    }
+    return as_if || muse_power_real_battery(&p);
+}
+
+bool muse_state_on_battery_real(void)
+{
     muse_power_t p = muse_state_power();
-    return s_as_if_battery || (!p.usb && p.battery_pct >= 0);
+    return muse_power_real_battery(&p);
 }
 
 void muse_state_set_as_if_battery(bool on)
 {
-    if (on != s_as_if_battery) {
-        s_as_if_battery = on;
+    portENTER_CRITICAL(&s_lock);
+    bool was = s_as_if.on;
+    muse_as_if_set(&s_as_if, on, esp_timer_get_time());
+    portEXIT_CRITICAL(&s_lock);
+    if (on != was) {
+        if (on) {
+            ESP_LOGI(TAG, "as if on battery (bench nap): on, for %d min at most", (int)(MUSE_AS_IF_BATTERY_US / 60000000));
+        } else {
+            ESP_LOGI(TAG, "as if on battery (bench nap): off");
+        }
         muse_state_nudge();
     }
+}
+
+static void (*volatile s_poke_listener)(void);
+
+void muse_state_set_poke_listener(void (*fn)(void))
+{
+    s_poke_listener = fn;
 }
 
 void muse_state_poke(void)
 {
     s_last_poke_us = esp_timer_get_time();
+    void (*fn)(void) = s_poke_listener;
+    if (fn) {
+        fn();
+    }
 }
 
 float muse_state_idle_secs(void)
@@ -224,7 +339,11 @@ bool muse_state_asleep(void)
 
 void muse_state_wait_awake(uint32_t timeout_ms)
 {
-    xEventGroupWaitBits(s_wake, AWAKE_BIT | NUDGE_BIT, pdFALSE, pdFALSE, pdMS_TO_TICKS(timeout_ms));
+    xEventGroupWaitBits(s_wake, AWAKE_BIT | NUDGE_BIT, pdFALSE, pdFALSE,
+#if CONFIG_MUSE_AVATAR_SYNC
+                       timeout_ms == UINT32_MAX ? portMAX_DELAY :
+#endif
+                       pdMS_TO_TICKS(timeout_ms));
     xEventGroupClearBits(s_wake, NUDGE_BIT);
 }
 
@@ -233,9 +352,44 @@ void muse_state_nudge(void)
     xEventGroupSetBits(s_wake, NUDGE_BIT);
 }
 
+#if CONFIG_MUSE_REPLY_NOTIFY
+#define FLASH_SECS 0.9f
+
+void muse_state_flash(void)
+{
+    if (muse_state_asleep()) {
+        muse_state_set_asleep(false);
+    }
+    muse_state_poke();
+    s_flash_start_us = esp_timer_get_time();
+}
+
+float muse_state_flash_level(void)
+{
+    int64_t start = s_flash_start_us;
+    if (!start) {
+        return 0;
+    }
+    float t = (float)(esp_timer_get_time() - start) / 1e6f;
+    if (t < 0 || t >= FLASH_SECS) {
+        s_flash_start_us = 0;
+        return 0;
+    }
+    /* Two pulses, like a phone's double buzz: each rises fast, fades out. */
+    float half = FLASH_SECS / 2;
+    float x = (t < half ? t : t - half) / half;
+    return x < 0.15f ? x / 0.15f : (1.0f - x) / 0.85f;
+}
+#endif
+
 void muse_state_make_happy(void)
 {
     muse_state_react(MUSE_REACT_HEART);
+}
+
+uint32_t muse_state_happy_seq(void)
+{
+    return s_happy_seq;
 }
 
 /*
@@ -262,6 +416,7 @@ void muse_state_react(muse_reaction_t r)
     s_reaction = r;
     s_react_start_us = now;
     s_happy_until_us = now + (int64_t)(react_secs(r) * 1e6f);
+    s_happy_seq++;
     muse_state_poke();
 }
 

@@ -32,16 +32,23 @@ class LinkEpaperStatusTest(unittest.TestCase):
         source = (ROOT / "main/epaper_status.c").read_text()
         start = source.index("// ---- Pixels (host-tested)")
         (out / "epaper_pixels.inc").write_text(source[start:source.index("// ---- Panel", start)])
+        it8951 = (ROOT / "main/epd_it8951.c").read_text()
+        pack = it8951[it8951.index("static void pack_gray16_row("):
+                      it8951.index("static esp_err_t load_gray16(")]
+        (out / "it8951_pack.inc").write_text(pack)
+        dither = source[source.index("static void epd_dither("):
+                        source.index("// ---- Status screen")]
+        (out / "epaper_status_dither.inc").write_text(dither)
         cc = shlex.split(os.environ.get("CC", "cc"))
         cmd = [*cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", str(out),
-               str(ROOT / "tests/link_epaper_status_harness.c"), "-o", str(out / "epaper")]
+               str(ROOT / "tests/link_epaper_status_harness.c"), "-o", str(out / "epaper.exe")]
         compiled = subprocess.run(cmd, capture_output=True, text=True)
         if compiled.returncode:
             raise AssertionError(compiled.stdout + compiled.stderr)
         cls.out = out
 
     def test_pixels(self):
-        result = subprocess.run([str(self.out / "epaper")], capture_output=True, text=True)
+        result = subprocess.run([str(self.out / "epaper.exe")], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_sticky_board_wiring(self):
@@ -109,8 +116,14 @@ class LinkEpaperStatusTest(unittest.TestCase):
         self.assertIn("CONFIG_HOMEHUB_LED_BACKEND_STICKY_SSD1677 || CONFIG_MUSE_BOARD_RETERMINAL_STICKY", sensor)
         self.assertIn("reTerminal Sticky*", (ROOT / "devices/README.md").read_text())
         ui = (ROOT / "components/muse/muse_ui.c").read_text()
-        self.assertIn("#define CJK_FONT muse_font_cjk_16", ui)
-        self.assertIn("font.fallback = &CJK_FONT;", ui)
+        # Upstream picks the CJK face with a CJK_FONT define. This fork
+        # chooses at run time instead, because it also carries the
+        # Traditional faces and chains level 2 behind level 1 -- so the
+        # same two facts are asserted against cjk_font(): that the plain
+        # build still lands on muse_font_cjk_16, and that the caption
+        # falls back to whatever it returns.
+        self.assertIn("return &muse_font_cjk_16;", ui)
+        self.assertIn("font.fallback = cjk_font();", ui)
         self.assertIn("s_reply_lbl = make_label(face, font, COLOR_CAPTION);", ui)
 
     def test_sticky_link_profile_is_independent(self):
@@ -441,9 +454,11 @@ int main(void) {
         cmake = (ROOT / "main/CMakeLists.txt").read_text()
         # Each e-paper backend builds the status screen with its panel driver.
         self.assertRegex(cmake, r'if\(CONFIG_HOMEHUB_LED_BACKEND_RETERMINAL_UC8179\)\s*'
-                                r'list\(APPEND GADGET_SRCS "epaper_status.c" "epd_uc8179.c"\)\s*'
+                                r'list\(APPEND GADGET_SRCS "epaper_status.c" "epd_uc8179.c" "reterminal_battery.c"\)\s*'
                                 r'elseif\(CONFIG_HOMEHUB_LED_BACKEND_RETERMINAL_SPECTRA6\)\s*'
-                                r'list\(APPEND GADGET_SRCS "epaper_status.c" "epd_spectra6.c"\)\s*'
+                                r'list\(APPEND GADGET_SRCS "epaper_status.c" "epd_spectra6.c" "reterminal_battery.c"\)\s*'
+                                r'elseif\(CONFIG_HOMEHUB_LED_BACKEND_RETERMINAL_IT8951\)\s*'
+                                r'list\(APPEND GADGET_SRCS "epaper_status.c" "epd_it8951.c" "reterminal_battery.c"\)\s*'
                                 r'elseif\(CONFIG_HOMEHUB_LED_BACKEND_STICKY_SSD1677\)\s*'
                                 r'list\(APPEND GADGET_SRCS "epaper_status.c" "epd_ssd1677.c"\)\s*'
                                 r'elseif\(CONFIG_HOMEHUB_LED_BACKEND_WAVESHARE_SSD1681\)\s*'

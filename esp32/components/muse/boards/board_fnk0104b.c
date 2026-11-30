@@ -59,7 +59,10 @@ static const char *TAG = "board";
 #define LCD_DC GPIO_NUM_46
 #define LCD_RST GPIO_NUM_NC   /* panel reset is tied to the board reset */
 #define LCD_BL GPIO_NUM_45    /* active high */
-#define DRAW_BUF_LINES 32
+/* Two buffers of 16 rows, 15 KB of internal RAM. 32 rows took 30 KB, which
+ * left no 8 KB block once Muse was paired, so the Muse VM lookup task couldn't
+ * start and every turn failed with CAN'T REACH MUSE. */
+#define DRAW_BUF_LINES 16
 
 #define I2C_SDA GPIO_NUM_16   /* shared by the FT6336U and the ES8311 */
 #define I2C_SCL GPIO_NUM_15
@@ -342,6 +345,18 @@ static esp_err_t power_off(void)
     return ESP_FAIL;
 }
 
+/* SAFE mode (muse_board_t.safe_display_off): the backlight off (active high: its PWM's duty 0). */
+static void safe_display_off(void)
+{
+    muse_board_pin_hold(LCD_BL, 0);
+}
+
+/* The SAFE key (muse_board_t.safe_key: the way into and out of SAFE): BOOT (GPIO0, the talk key), read raw. */
+static bool safe_key(void)
+{
+    return muse_gpio_safe_key(TALK_GPIO, true);
+}
+
 static const muse_board_t s_board = {
     .name = "Freenove FNK0104B",
     .width = LCD_H_RES,
@@ -357,12 +372,15 @@ static const muse_board_t s_board = {
     .display_lock = display_lock,
     .display_unlock = esp_lv_adapter_unlock,
     .set_brightness = set_brightness,
+    .safe_display_off = safe_display_off,
     .panel_sleep = panel_sleep,
     .audio_init = audio_init,
     .mic_slot = 0,              /* one mic, on the left slot */
     .poll_buttons = poll_buttons,
     .read_power = read_power,
+    .charged = MUSE_CHARGED_PERCENT,   /* percent fallback: no charge line */
     .power_off = power_off,
+    .safe_key = safe_key,
 };
 
 /* Home Link's app_main starts Muse with this board (main/main.c). */

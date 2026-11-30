@@ -58,6 +58,7 @@ typedef enum {
     MUSE_VOICE_CALL_EV_HOLD,      /* Muse holds the input (switching it): the mic is ignored */
     MUSE_VOICE_CALL_EV_RESUME,
     MUSE_VOICE_CALL_EV_ENDED,     /* text: why. Nothing more comes for this call */
+    MUSE_VOICE_CALL_EV_REPLY_START, /* hands-free pose cue, before speaker-timed words */
 } muse_voice_call_ev_t;
 
 /* Set up, on Wi-Fi and with the session started: a tap can start a call. */
@@ -93,6 +94,8 @@ bool muse_voice_call_audio(const int16_t *pcm, size_t frames);
  * whatever it buffered downstream too.
  */
 size_t muse_voice_call_read(int16_t *pcm, size_t frames, bool *flushed);
+/* Hands-free speaker: bounded startup/refill cushion for uneven network delivery. */
+size_t muse_voice_call_read_paced(int16_t *pcm, size_t frames, bool *flushed);
 /* Non-blocking; events of earlier calls are dropped. */
 muse_voice_call_ev_t muse_voice_call_event(char *text, size_t cap);
 
@@ -120,11 +123,16 @@ typedef struct {
     bool reply_done;   /* Muse finished that reply (response.done or turn_settled) */
     bool overflow;     /* audio was dropped during the last hold: the start buffer was full */
     bool reply_lost;   /* a reply was dropped: too much of it came before Muse confirmed the turn */
+    bool working;      /* Muse still has work open: a turn not yet settled, or delegated work */
 } muse_voice_call_ptt_status_t;
 
 void muse_voice_call_ptt_status(muse_voice_call_ptt_status_t *out);
+/* Live, and Muse still has a caller turn open; on a hands-free call also its
+ * first reply is done and the server doesn't hear the caller talking. */
+bool muse_voice_call_working(void);
 
-/* Provided by the app: the Link node id ("homelink-xxxxxx") the call names as
+/* Provided by the app: the Link node id ("gadget-xxxxxx"; a device set up
+ * earlier keeps "homelink-xxxxxx") the call names as
  * its device, or "" if unknown. Called on the session task, whose stack is in
  * PSRAM: it must not read flash. */
 const char *muse_voice_call_device_id(void);

@@ -353,7 +353,12 @@ bool muse_radar_ais_snapshot(muse_radar_sweep_t *out)
             if (s.name[0]) {
                 snprintf(t.id, sizeof(t.id), "%s", s.name);
             } else {
-                snprintf(t.id, sizeof(t.id), "%lu", (unsigned long)s.mmsi);
+                /* An MMSI is nine digits. A uint32_t holds ten, which would
+                 * not fit id[10] with its terminator, and the compiler has
+                 * no way to know the field is never that wide -- so bound
+                 * it here rather than let a malformed message truncate. */
+                snprintf(t.id, sizeof(t.id), "%lu",
+                         (unsigned long)(s.mmsi % 1000000000UL));
             }
             muse_radar_keep(out, &t);
         }

@@ -25,6 +25,10 @@
 #include "muse_board.h"
 #include "muse_link.h"
 #include "eink/muse_eink.h"
+#if CONFIG_MUSE_POWER_TEST
+#include <stdio.h>
+#include "muse_power_test_board.h"
+#endif
 #if CONFIG_MUSE_STICKY_SD
 #include "driver/spi_master.h"
 #include "driver/sdspi_host.h"
@@ -325,6 +329,17 @@ static esp_err_t read_power(muse_power_t *out)
     out->battery_mv = mv;
     out->battery_pct = soc;
     out->charging = out->usb && (int16_t)current > 0;
+    /* The gauge's FC (BatteryStatus bit 9), set when it sees the
+     * charger terminate (taper current), never its SOC. */
+    uint16_t status;
+    out->charge_done = out->usb && gauge_read(0x0a, &status) == ESP_OK && (status & (1u << 9));
+#if CONFIG_MUSE_POWER_TEST
+    /* The diagnostic suppresses ESP_LOG; keep gauge evidence outside its JSON. */
+    char line[96];
+    int n = snprintf(line, sizeof(line), "STICKY_GAUGE soc_pct=%u voltage_mv=%u current_ma=%d\n",
+                     (unsigned)soc, (unsigned)mv, (int)(int16_t)current);
+    if (n > 0 && n < (int)sizeof(line)) { muse_ptest_board_console_write(line, (size_t)n); }
+#endif
     return ESP_OK;
 }
 
@@ -352,6 +367,12 @@ static esp_err_t power_off(void)
     return ESP_FAIL;
 }
 
+/* The SAFE key (muse_board_t.safe_key: the way into and out of SAFE): the AI button (GPIO4), read raw. */
+static bool safe_key(void)
+{
+    return muse_gpio_safe_key(GPIO_NUM_4, true);
+}
+
 static const muse_board_t s_board = {
     .name = "Seeed reTerminal Sticky",
     .width = SCREEN_W,
@@ -361,7 +382,7 @@ static const muse_board_t s_board = {
     .touch_talk = true,
     .diagonal_in = 3.97f,
     .talk_button = "AI button",
-    .frame_ms = 700,    /* about the fastest a fast refresh (610 ms) keeps up with */
+    .frame_ms = 250,    /* tuned short waveform; presentation still waits for BUSY */
     .init = init,
     .display_pause = muse_eink_display_pause,
     .touch_read = touch_read,
@@ -371,7 +392,9 @@ static const muse_board_t s_board = {
     .poll_buttons = poll_buttons,
     .wait_buttons = wait_buttons,
     .read_power = read_power,
+    .charged = MUSE_CHARGED_DONE,   /* the BQ27220's FC bit; MUSE_CHARGED_PERCENT for the % fallback */
     .power_off = power_off,
+    .safe_key = safe_key,
 };
 
 const muse_board_t *muse_board_get(void)
