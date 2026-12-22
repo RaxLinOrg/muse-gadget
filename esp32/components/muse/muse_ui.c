@@ -1606,7 +1606,21 @@ static const char *const XMAS_HAT[XMAS_HAT_H] = {
 static bool christmas_now(void)
 {
     struct tm tm;
-    return muse_clock_local(&tm) && tm.tm_mon == 11;   /* December, local time */
+    if (muse_clock_local(&tm)) {
+        return tm.tm_mon == 11;   /* December, local time */
+    }
+#ifdef ESP_PLATFORM
+    /* A Wi-Fi build has no phone to set that clock, but the clock page's
+     * SNTP sets the system clock once Wi-Fi is up. It is UTC, so December
+     * starts and ends by the UTC date, hours off the local one (8 in
+     * Taipei); for a hat, close enough. The simulator keeps to its stub. */
+    time_t t = time(NULL);
+    if (t >= 1700000000) {   /* SNTP has answered */
+        gmtime_r(&t, &tm);
+        return tm.tm_mon == 11;
+    }
+#endif
+    return false;
 }
 
 static void build_christmas(lv_obj_t *face, int merry_y)
