@@ -1626,9 +1626,13 @@ static void build_christmas(lv_obj_t *face, int merry_y)
         scale = 2;
     }
     int w = XMAS_HAT_W * scale, h = XMAS_HAT_H * scale;
-    lv_image_dsc_t *dsc = lv_malloc_zeroed(sizeof(*dsc));
-    uint8_t *buf = lv_malloc_zeroed((size_t)w * h * 4);
-    if (dsc && buf) {
+    /* Kept for the life of the UI, which the image points at, so static:
+     * a local here is what the simulator's leak checker reports. */
+    static lv_image_dsc_t hat_dsc;
+    lv_image_dsc_t *dsc = &hat_dsc;
+    static uint8_t *hat_buf;
+    uint8_t *buf = hat_buf = lv_malloc_zeroed((size_t)w * h * 4);
+    if (buf) {
         for (int r = 0; r < XMAS_HAT_H; r++) {
             for (int c = 0; c < XMAS_HAT_W; c++) {
                 char ch = XMAS_HAT[r][c];
@@ -1661,9 +1665,6 @@ static void build_christmas(lv_obj_t *face, int merry_y)
          * offsets are for the 466 px face's 320 px Muse, scaled with it. */
         lv_obj_align(img, LV_ALIGN_CENTER, 55 * s_canvas_px / 320,
                      s_big_y - 115 * s_canvas_px / 320);
-    } else {
-        lv_free(dsc);
-        lv_free(buf);
     }
 
     /* Tiny coloured lights around Jolly, clear of the pet buttons. */
