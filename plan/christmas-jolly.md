@@ -12,14 +12,14 @@ the 2026-12-21 mockup, without changing anything else on the face.
 
 ## Mockup
 
-![Christmas Jolly schematic: Santa hat, coloured lights, MERRY caption, top battery row unchanged](assets/christmas-jolly-mockup.svg)
+![Christmas Jolly mockup: Santa hat, coloured lights, MERRY caption, top battery row unchanged](assets/christmas-jolly-mockup.svg)
 
-A schematic of the mockup, not a panel capture. The original mockup was
-made by editing the real first-page capture (`battery-top.png`): same
-layout and top battery row, Santa hat tipped over the top right of the
-head, little coloured pixel lights around Jolly, and MERRY where FED
-usually sits. It is not committed as a PNG here because this change was
-pushed through a text-only snapshot; replace this schematic with a real
+The actual 2026-12-21 mockup, not a panel capture. It was made by
+editing the real first-page capture (`battery-top.png`): same layout
+and top battery row, Santa hat tipped over the top right of the head,
+little coloured pixel lights around Jolly, and MERRY where FED usually
+sits. The image is embedded in the SVG above (466 x 466) because this
+change was pushed through a text-only route; replace it with a real
 466 x 466 panel capture once the branch is flashed.
 
 ## Plan
@@ -53,7 +53,7 @@ pushed through a text-only snapshot; replace this schematic with a real
   `MUSE_BENCH=1 tools/muse/board.sh build|flash s3`, then capture the
   face in December (or with the phone clock set to December) and check
   the hat sits on the head, the lights clear the pet buttons, and MERRY
-  gives way to FED. That capture should replace the schematic above.
+  gives way to FED. That capture should replace the mockup above.
 
 ## Open questions
 
@@ -67,5 +67,5 @@ pushed through a text-only snapshot; replace this schematic with a real
 
 - Files: `esp32/components/muse/muse_ui.c` (`build_christmas`,
   `christmas_sync`), `esp32/components/muse/muse_clock.h`
-- Mockup: 2026-12-21, edited from the first-page capture; schematic in
-  `assets/christmas-jolly-mockup.svg`
+- Mockup: 2026-12-21, edited from the first-page capture; actual mockup
+  image embedded in `assets/christmas-jolly-mockup.svg`
