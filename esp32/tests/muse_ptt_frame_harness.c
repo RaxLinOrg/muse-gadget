@@ -49,6 +49,7 @@ static void passcode_screens_tick(void) {}
 static void muse_home_bench_tick(void) {}   /* the "Bench" mark */
 static bool image_held_off(void) { return false; }
 static void update_chrome(float now) { (void)now; }
+static void christmas_sync(muse_mode_t m) { (void)m; }   /* the December overlay */
 static void update_card_wake(void) {}   /* test_muse_ptt_ui */
 static void volume_watch(void) {}   /* The outside volume overlay */
 static bool muse_menu_tick(float now) { (void)now; return false; }
