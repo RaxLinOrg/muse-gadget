@@ -67,6 +67,16 @@ void muse_pixel_render(const muse_pose_t *pose);
 uint16_t muse_pixel_cell_rgb565(int x, int y);
 #endif
 
+/*
+ * Optional, implemented by the default avatar: after render(), the top of
+ * Muse's head in grid cells, so something worn on it (the Christmas hat) can
+ * follow the bob, lean and hop. Optional the same way as the cell accessor
+ * above, under the same define.
+ */
+#ifndef MUSE_PIXEL_OPTIONAL_CELLS
+void muse_pixel_crown(float *x, float *y);
+#endif
+
 /* Size (square, in screen pixels) muse_pixel_scale() blows the grid up to. */
 void muse_pixel_set_size(int px);
 

@@ -258,7 +258,8 @@ if(APPLE)
     target_link_libraries(muse_simulator PRIVATE ${MUSE_SIM_IOKIT_FRAMEWORK})
     # Optional custom-avatar cell accessor: ELF weak references need no flag;
     # Mach-O executables must allow the unresolved weak import explicitly.
-    target_link_options(muse_simulator PRIVATE "-Wl,-U,_muse_pixel_cell_rgb565")
+    target_link_options(muse_simulator PRIVATE "-Wl,-U,_muse_pixel_cell_rgb565"
+                        "-Wl,-U,_muse_pixel_crown")
 endif()
 
 if(MUSE_SIM_EMOJI)

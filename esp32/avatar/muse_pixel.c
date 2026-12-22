@@ -292,6 +292,14 @@ uint16_t muse_pixel_cell_rgb565(int x, int y)
     return s_pal[get_px(x, y)];
 }
 
+static float s_crown_x = 32.0f, s_crown_y = 10.5f;   /* at rest, until the first render */
+
+void muse_pixel_crown(float *x, float *y)
+{
+    *x = s_crown_x;
+    *y = s_crown_y;
+}
+
 static inline int iround(float v)
 {
     return (int)floorf(v + 0.5f);
@@ -1171,6 +1179,8 @@ void muse_pixel_render(const muse_pose_t *p)
     j.fb = 7.4f * squash;
     j.fx = j.cx + lean * 0.3f;
     j.fy = j.cy - j.b * 0.30f + bob * 0.3f + nod * 2.6f;
+    s_crown_x = j.cx;
+    s_crown_y = j.cy - j.b;   /* the hood's dome peaks at the top of the body field */
     if (mode == MUSE_MODE_SPEAKING) j.fy += speech.nod * .8f;
 
     /* ---- background layers ---- */
