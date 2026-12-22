@@ -9,6 +9,7 @@ after a week does not mean re-deriving it.
 | [weather.md](weather.md) | Clock and weather page | working | on `main` |
 | [voice.md](voice.md) | Spoken replies through a TTS endpoint | working | on `main`, one step left |
 | [pet.md](pet.md) | Food, music and gift buttons | working | on `main` |
+| [christmas-jolly.md](christmas-jolly.md) | Santa hat, lights and MERRY in December | in progress | `feat/christmas-jolly` |
 | [status-row.md](status-row.md) | The first page's status row | working | on `main` |
 | [battery.md](battery.md) | Battery icon on the first page | working | on `main` |
 | [music.md](music.md) | Music on the gadget | blocked | nothing built |

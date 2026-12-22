@@ -60,6 +60,7 @@
 #include "muse_icons.h"
 #include "muse_input.h"
 #include "muse_chat.h"
+#include "muse_clock.h"
 #include "muse_console.h"
 #include "muse_lang.h"
 #include "muse_link.h"
@@ -595,6 +596,8 @@ static void set_pair_ok(pair_ok_t card)
 static lv_obj_t *s_upd_bar;   /* the update's bar, made at the first update (none before) */
 static lv_obj_t *s_canvas;
 static lv_obj_t *s_pet[3];
+static lv_obj_t *s_xmas;        /* Christmas overlay: hat, lights, MERRY */
+static lv_obj_t *s_xmas_merry;
 static lv_obj_t *s_mic_icon;
 static lv_obj_t *s_ptt_hint, *s_spk_hint, *s_pwr_hint;
 #if LV_USE_SNAPSHOT
@@ -1576,6 +1579,133 @@ static void build_pet_button(lv_obj_t *face, int i, int x, int y)
     s_pet[i] = o;
 }
 
+/*
+ * Christmas Jolly: a Santa hat, coloured lights and a MERRY caption over
+ * the idle face, in December only. The date comes from the phone-set wall
+ * clock (muse_clock_local); until the phone sets it there is no date, so
+ * the face stays plain rather than guessing. Everything here is an
+ * overlay built under the status row and the pet buttons: the character,
+ * the buttons and their FED / DANCING / A GIFT captions, and the battery
+ * row above, are untouched. MERRY steps aside whenever a real caption or
+ * a reply is up, and the whole overlay only shows while idle, so it never
+ * floats over a shrunken Muse mid-answer.
+ */
+#define XMAS_HAT_W 18
+#define XMAS_HAT_H 8
+static const char *const XMAS_HAT[XMAS_HAT_H] = {
+    ".......#####......",
+    ".....#########....",
+    "....###########...",
+    "...#############o.",
+    "..##############oo",
+    "..#############oo.",
+    ".oooooooooooooo...",
+    "oooooooooooooooo..",
+};
+
+static bool christmas_now(void)
+{
+    struct tm tm;
+    return muse_clock_local(&tm) && tm.tm_mon == 11;   /* December, local time */
+}
+
+static void build_christmas(lv_obj_t *face, int merry_y)
+{
+    if (s_small) {
+        return;   /* the mockup is the full round face; no room on compact */
+    }
+    s_xmas = lv_obj_create(face);
+    lv_obj_remove_style_all(s_xmas);
+    lv_obj_remove_flag(s_xmas, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(s_xmas, s_w, s_h);
+    lv_obj_center(s_xmas);
+
+    /* The hat, in the pet icons' pixel-art form: '#' red, 'o' white. */
+    int scale = s_canvas_px / 40;
+    if (scale < 2) {
+        scale = 2;
+    }
+    int w = XMAS_HAT_W * scale, h = XMAS_HAT_H * scale;
+    /* Kept for the life of the UI, which the image points at, so static:
+     * a local here is what the simulator's leak checker reports. */
+    static lv_image_dsc_t hat_dsc;
+    lv_image_dsc_t *dsc = &hat_dsc;
+    static uint8_t *hat_buf;
+    uint8_t *buf = hat_buf = lv_malloc_zeroed((size_t)w * h * 4);
+    if (buf) {
+        for (int r = 0; r < XMAS_HAT_H; r++) {
+            for (int c = 0; c < XMAS_HAT_W; c++) {
+                char ch = XMAS_HAT[r][c];
+                if (ch != '#' && ch != 'o') {
+                    continue;
+                }
+                uint32_t rgb = ch == '#' ? 0xd92323 : 0xffffff;
+                for (int y = 0; y < scale; y++) {
+                    for (int x = 0; x < scale; x++) {
+                        uint8_t *q = buf + (((size_t)(r * scale + y)) * w + c * scale + x) * 4;
+                        q[0] = (uint8_t)(rgb & 0xff);
+                        q[1] = (uint8_t)((rgb >> 8) & 0xff);
+                        q[2] = (uint8_t)((rgb >> 16) & 0xff);
+                        q[3] = 0xff;
+                    }
+                }
+            }
+        }
+        dsc->header.magic = LV_IMAGE_HEADER_MAGIC;
+        dsc->header.cf = LV_COLOR_FORMAT_ARGB8888;
+        dsc->header.w = (uint32_t)w;
+        dsc->header.h = (uint32_t)h;
+        dsc->header.stride = (uint32_t)(w * 4);
+        dsc->data_size = (uint32_t)((size_t)w * h * 4);
+        dsc->data = buf;
+        lv_obj_t *img = lv_image_create(s_xmas);
+        lv_image_set_src(img, dsc);
+        lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+        /* Tipped over the top right of the head, as in the mockup. The
+         * offsets are for the 466 px face's 320 px Muse, scaled with it. */
+        lv_obj_align(img, LV_ALIGN_CENTER, 55 * s_canvas_px / 320,
+                     s_big_y - 115 * s_canvas_px / 320);
+    }
+
+    /* Tiny coloured lights around Jolly, clear of the pet buttons. */
+    static const struct { int x, y; uint32_t color; } lights[] = {
+        { -150, -70, 0xffd24f }, { -140, 35, 0xa77dff },
+        { -125, 105, 0xff5252 }, { -100, 140, 0x4ade80 },
+        { 155, -95, 0xffd24f }, { 165, -15, 0x4ade80 },
+        { 150, 70, 0xffd24f }, { 135, 125, 0xff5252 },
+    };
+    int px = scale;
+    for (size_t i = 0; i < sizeof(lights) / sizeof(lights[0]); i++) {
+        lv_obj_t *dot = make_box(s_xmas, px, px);
+        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(dot, lv_color_hex(lights[i].color), 0);
+        lv_obj_align(dot, LV_ALIGN_CENTER, lights[i].x * s_canvas_px / 320,
+                     lights[i].y * s_canvas_px / 320);
+    }
+
+    s_xmas_merry = make_label(s_xmas, caption_font(), COLOR_CAPTION);
+    lv_label_set_text(s_xmas_merry, "MERRY");
+    lv_obj_align(s_xmas_merry, LV_ALIGN_CENTER, 0, merry_y);
+    lv_obj_add_flag(s_xmas, LV_OBJ_FLAG_HIDDEN);   /* christmas_sync shows it */
+}
+
+static void christmas_sync(muse_mode_t mode)
+{
+    if (!s_xmas) {
+        return;
+    }
+    bool show = mode == MUSE_MODE_IDLE && christmas_now() && !face_bg_up();
+    lv_obj_set_flag(s_xmas, LV_OBJ_FLAG_HIDDEN, !show);
+    if (!show) {
+        return;
+    }
+    const char *cap = s_caption_lbl ? lv_label_get_text(s_caption_lbl) : "";
+    bool busy = (cap && cap[0] != '\0') ||
+                (s_reply_lbl && !lv_obj_has_flag(s_reply_lbl, LV_OBJ_FLAG_HIDDEN));
+    lv_obj_set_flag(s_xmas_merry, LV_OBJ_FLAG_HIDDEN, busy);
+}
+
 static void set_canvas_px(int px)
 {
     if ((int)s_muse_src.header.w == px) {
@@ -2370,6 +2500,8 @@ static void build_screen(void)
         /* The canvas's black corners reach the bezel; keep the ring on top. */
         lv_obj_move_foreground(s_ring);
     }
+    /* Under the status row and pet buttons built below, over the canvas. */
+    build_christmas(face, cap_top + cap_h / 2);
     if (!s_home) {
         build_button_icons(face);   /* the home has its own buttons; rim hints stay (build_overlays) */
     }
@@ -4338,6 +4470,7 @@ static void frame_tick_body(void)
     }
 #endif
     update_chrome(now);
+    christmas_sync(mode);
 #if CONFIG_MUSE_GADGET_BLE_LIVE_CALL
     sync_card();   /* a keypad opened since */
     muse_call_tick();
