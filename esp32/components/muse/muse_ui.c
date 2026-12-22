@@ -79,8 +79,10 @@
 /* Optional: existing custom avatars only implement the strip-scaling API. */
 #if defined(__APPLE__)
 extern uint16_t muse_pixel_cell_rgb565(int x, int y) __attribute__((weak_import));
+extern void muse_pixel_crown(float *x, float *y) __attribute__((weak_import));
 #else
 extern uint16_t muse_pixel_cell_rgb565(int x, int y) __attribute__((weak));
+extern void muse_pixel_crown(float *x, float *y) __attribute__((weak));
 #endif
 #include "muse_passcode.h"
 #include "muse_passcode_ui.h"
@@ -598,6 +600,8 @@ static lv_obj_t *s_canvas;
 static lv_obj_t *s_pet[3];
 static lv_obj_t *s_xmas;        /* Christmas overlay: hat, lights, MERRY */
 static lv_obj_t *s_xmas_merry;
+static lv_obj_t *s_xmas_hat;
+static int s_xmas_scale;        /* screen px per hat cell */
 static lv_obj_t *s_mic_icon;
 static lv_obj_t *s_ptt_hint, *s_spk_hint, *s_pwr_hint;
 #if LV_USE_SNAPSHOT
@@ -1677,11 +1681,8 @@ static void build_christmas(lv_obj_t *face, int merry_y)
         lv_obj_t *img = lv_image_create(s_xmas);
         lv_image_set_src(img, dsc);
         lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
-        /* On the crown with the pompom hanging right, as in the mockup: the
-         * brim (columns 0-15) centres just right of the head. The offsets
-         * are for the 466 px face's 320 px Muse, scaled with it. */
-        lv_obj_align(img, LV_ALIGN_CENTER, 15 * s_canvas_px / 320,
-                     s_big_y - 115 * s_canvas_px / 320);
+        s_xmas_hat = img;
+        s_xmas_scale = scale;   /* christmas_sync puts it on the head */
     }
 
     /* Tiny coloured lights around Jolly, clear of the pet buttons. */
@@ -1707,6 +1708,37 @@ static void build_christmas(lv_obj_t *face, int merry_y)
     lv_obj_add_flag(s_xmas, LV_OBJ_FLAG_HIDDEN);   /* christmas_sync shows it */
 }
 
+/*
+ * The hat follows the head: the renderer says where its crown is each frame
+ * (muse_pixel_crown, in grid cells), and the brim goes on it, centred two
+ * cells right of the crown with its bottom row two cells below, over the
+ * hood, as in the mockup. An avatar without the accessor, or a personal
+ * avatar image, gets the default avatar's crown at rest.
+ */
+static void christmas_place_hat(void)
+{
+    if (!s_xmas_hat || !s_canvas) {
+        return;
+    }
+    float cx = 32.0f, cy = 10.5f;
+    if (muse_pixel_crown
+#if CONFIG_MUSE_AVATAR_SYNC
+        && !s_avatar_visible
+#endif
+    ) {
+        muse_pixel_crown(&cx, &cy);
+    }
+    int size = (int)s_muse_src.header.w;
+    lv_area_t c, o;
+    lv_obj_get_coords(s_canvas, &c);
+    lv_obj_get_coords(s_xmas, &o);
+    int x = c.x1 - o.x1 + (int)floorf((cx + 2.0f) * size / MUSE_PX_W + 0.5f) - 8 * s_xmas_scale;
+    int y = c.y1 - o.y1 + (int)floorf((cy + 2.2f) * size / MUSE_PX_W + 0.5f) - XMAS_HAT_H * s_xmas_scale;
+    if (x != lv_obj_get_x(s_xmas_hat) || y != lv_obj_get_y(s_xmas_hat)) {
+        lv_obj_set_pos(s_xmas_hat, x, y);
+    }
+}
+
 static void christmas_sync(muse_mode_t mode)
 {
     if (!s_xmas) {
@@ -1721,6 +1753,7 @@ static void christmas_sync(muse_mode_t mode)
     bool busy = (cap && cap[0] != '\0') ||
                 (s_reply_lbl && !lv_obj_has_flag(s_reply_lbl, LV_OBJ_FLAG_HIDDEN));
     lv_obj_set_flag(s_xmas_merry, LV_OBJ_FLAG_HIDDEN, busy);
+    christmas_place_hat();
 }
 
 static void set_canvas_px(int px)
