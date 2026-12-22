@@ -1634,8 +1634,10 @@ static void build_christmas(lv_obj_t *face, int merry_y)
     lv_obj_set_size(s_xmas, s_w, s_h);
     lv_obj_center(s_xmas);
 
-    /* The hat, in the pet icons' pixel-art form: '#' red, 'o' white. */
-    int scale = s_canvas_px / 40;
+    /* The hat, in the pet icons' pixel-art form: '#' red, 'o' white. At
+     * 5 px a cell on the 320 px Muse it is about two thirds of the head's
+     * width, as in the mockup; 8 px swamped the head. */
+    int scale = s_canvas_px / 64;
     if (scale < 2) {
         scale = 2;
     }
@@ -1675,9 +1677,10 @@ static void build_christmas(lv_obj_t *face, int merry_y)
         lv_obj_t *img = lv_image_create(s_xmas);
         lv_image_set_src(img, dsc);
         lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
-        /* Tipped over the top right of the head, as in the mockup. The
-         * offsets are for the 466 px face's 320 px Muse, scaled with it. */
-        lv_obj_align(img, LV_ALIGN_CENTER, 55 * s_canvas_px / 320,
+        /* On the crown with the pompom hanging right, as in the mockup: the
+         * brim (columns 0-15) centres just right of the head. The offsets
+         * are for the 466 px face's 320 px Muse, scaled with it. */
+        lv_obj_align(img, LV_ALIGN_CENTER, 15 * s_canvas_px / 320,
                      s_big_y - 115 * s_canvas_px / 320);
     }
 
@@ -1688,7 +1691,7 @@ static void build_christmas(lv_obj_t *face, int merry_y)
         { 155, -95, 0xffd24f }, { 165, -15, 0x4ade80 },
         { 150, 70, 0xffd24f }, { 135, 125, 0xff5252 },
     };
-    int px = scale;
+    int px = s_canvas_px / 40 < 2 ? 2 : s_canvas_px / 40;   /* lights keep their size */
     for (size_t i = 0; i < sizeof(lights) / sizeof(lights[0]); i++) {
         lv_obj_t *dot = make_box(s_xmas, px, px);
         lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
