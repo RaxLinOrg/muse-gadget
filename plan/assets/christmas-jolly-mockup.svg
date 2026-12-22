@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="466" height="466" viewBox="0 0 466 466">
+  <!-- Schematic of the Christmas Jolly mockup, not a panel capture.
+       Same first-page layout: top battery row, Jolly centre, MERRY below. -->
+  <rect width="466" height="466" fill="#000"/>
+  <circle cx="233" cy="233" r="222" fill="none" stroke="#1d1733" stroke-width="6"/>
+  <!-- status row: Wi-Fi, battery, percentage (unchanged) -->
+  <text x="168" y="58" font-family="monospace" font-size="28" fill="#fff">&#x1F4F6;</text>
+  <rect x="205" y="34" width="52" height="26" rx="6" fill="#4ade80"/>
+  <rect x="258" y="41" width="5" height="12" rx="2" fill="#4ade80"/>
+  <text x="272" y="58" font-family="monospace" font-size="26" fill="#4ade80">100%</text>
+  <!-- coloured lights -->
+  <g>
+    <circle cx="83" cy="163" r="5" fill="#ffd24f"/>
+    <circle cx="93" cy="268" r="5" fill="#a77dff"/>
+    <circle cx="108" cy="338" r="5" fill="#ff5252"/>
+    <circle cx="133" cy="373" r="5" fill="#4ade80"/>
+    <circle cx="388" cy="138" r="5" fill="#ffd24f"/>
+    <circle cx="398" cy="218" r="5" fill="#4ade80"/>
+    <circle cx="383" cy="303" r="5" fill="#ffd24f"/>
+    <circle cx="368" cy="358" r="5" fill="#ff5252"/>
+  </g>
+  <!-- Jolly -->
+  <ellipse cx="233" cy="255" rx="95" ry="115" fill="#e8dcc0"/>
+  <circle cx="198" cy="205" r="7" fill="#222"/>
+  <circle cx="268" cy="205" r="7" fill="#222"/>
+  <circle cx="178" cy="228" r="11" fill="#f2a0a0" opacity="0.7"/>
+  <circle cx="288" cy="228" r="11" fill="#f2a0a0" opacity="0.7"/>
+  <!-- Santa hat, tipped to the right -->
+  <path d="M235 140 Q270 78 330 92 Q355 98 348 122 Q342 140 318 136 L250 152 Z" fill="#d92323"/>
+  <rect x="228" y="136" width="105" height="20" rx="10" fill="#fff" transform="rotate(6 280 146)"/>
+  <circle cx="350" cy="124" r="14" fill="#fff"/>
+  <!-- caption -->
+  <text x="233" y="408" font-family="monospace" font-size="30" letter-spacing="4" fill="#d8d2ff" text-anchor="middle">MERRY</text>
+</svg>
